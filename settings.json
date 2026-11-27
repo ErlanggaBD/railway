@@ -1,0 +1,103 @@
+{
+  "_catatan": "Satu-satunya sumber parameter hardware. Ubah mode menjadi 'nyata' hanya setelah wiring dan uji selesai.",
+  "hardware": {
+    "mode": "simulasi",
+    "fail_mode": "alarm_off",
+    "_catatan_fail_mode": "Pertanyaan terbuka untuk senior: saat heartbeat ESP32 putus, alarm ON atau OFF? Default alarm_off.",
+    "state_interval_ms": 500,
+    "_catatan_state_interval": "Firmware ESP32 mengirim STATE tiap interval ini. Ubah konstanta STATE_INTERVAL_MS di firmware bila nilai diubah.",
+    "status_open_active": "HIGH",
+    "status_close_active": "HIGH",
+    "emergency_active": "HIGH",
+    "_asumsi_input": "Aktif HIGH untuk status palang dan tombol emergency. Ubah ke LOW bila optocoupler aktif-low.",
+    "status_labels": {
+      "connected": "Terhubung",
+      "disconnected": "Terputus",
+      "simulation": "Simulasi"
+    }
+  },
+  "serial": {
+    "port": "",
+    "baudrate": 115200,
+    "bytesize": 8,
+    "parity": "N",
+    "stopbits": 1,
+    "read_timeout": 0.2,
+    "write_timeout": 1.0,
+    "reconnect": {
+      "enabled": true,
+      "initial_delay": 0.5,
+      "max_delay": 5.0,
+      "multiplier": 2.0
+    }
+  },
+  "protocol": {
+    "type_separator": "|",
+    "assignment": "=",
+    "field_separator": ";",
+    "checksum_prefix": "*",
+    "checksum_width": 4,
+    "line_terminator": "\n",
+    "max_line_length": 256
+  },
+  "heartbeat": {
+    "interval": 1.0,
+    "timeout": 3.0,
+    "send_ping": true
+  },
+  "modules": {
+    "lora": {
+      "enabled": true,
+      "uart": "uart1_lora",
+      "baudrate": 9600,
+      "target_id": "LOKO-01",
+      "_asumsi": "Baudrate LoRa 9600 dipakai sementara sampai modul dipilih."
+    },
+    "mp3": {
+      "enabled": true,
+      "uart": "uart2_mp3",
+      "baudrate": 9600,
+      "track_alarm": 1,
+      "_asumsi": "Baudrate MP3 9600 dipakai sementara sampai modul dipilih."
+    },
+    "alarm": {
+      "enabled": true,
+      "existing_rule": "palang_tertutup_dan_mode_aktif_dan_objek_di_critical_zone",
+      "_catatan": "Hardware menggantikan toggle hanya saat mode nyata. Logika lama tidak diubah di mode simulasi."
+    }
+  },
+  "pins": {
+    "esp32": {
+      "usb_uart0": "PC",
+      "status_open": 34,
+      "status_close": 35,
+      "lamp_siren_jpl": 12,
+      "emergency_button": 36,
+      "uart1_lora": {
+        "tx": 17,
+        "rx": 16,
+        "_asumsi": "Default sementara UART1 TX=17, RX=16. Diagram belum menentukan pin; sesuaikan sebelum wiring final."
+      },
+      "uart2_mp3": {
+        "tx": 26,
+        "rx": 25,
+        "_asumsi": "Default sementara UART2 TX=26, RX=25. Diagram belum menentukan pin; sesuaikan sebelum wiring final."
+      }
+    },
+    "arduino_nano": {
+      "siren_lamp": 2,
+      "buzzer": 3,
+      "mute": "A0",
+      "lora_rx": 9,
+      "lora_tx": 10,
+      "_asumsi": "Default sementara LoRa Nano RX=D9, TX=D10. Diagram belum menentukan pin; sesuaikan sebelum wiring final."
+    }
+  },
+  "delays": {
+    "alarm_on": 0.0,
+    "alarm_off": 0.0,
+    "lora_retry": 1.0,
+    "mp3_retrigger": 0.5,
+    "_catatan": "Semua delay dalam detik. Nilai 0 berarti langsung."
+  }
+}

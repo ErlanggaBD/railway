@@ -1,0 +1,36 @@
+# Environment dan bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Model bobot
+*.pt
+*.onnx
+
+# Data runtime dan informasi sensitif
+railway.db
+*.db
+camera_source.json
+zones.json
+zone_history.json
+rekap_kendaraan.csv
+rekap_ringkasan.json
+
+# Media, dataset, dan hasil uji
+*.mp4
+events/
+recordings/
+runs/
+dataset/
+videos/
+firmware/**/build/
+
+# Folder sementara demo yang tertinggal
+cctv-wa-demo-*/
+
+# Artifact laporan WA; skrip demo tetap masuk
+report/*
+!report/demo/
+report/demo/*
+!report/demo/jalankan_demo.py

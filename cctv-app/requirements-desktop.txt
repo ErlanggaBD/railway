@@ -1,0 +1,9 @@
+-r requirements.txt
+
+pyinstaller>=6.11
+pywebview>=5.4
+
+# CPU-only PyTorch. Pin +cpu agar wheel CUDA dari PyPI tidak terpilih.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+torchvision==0.21.0+cpu

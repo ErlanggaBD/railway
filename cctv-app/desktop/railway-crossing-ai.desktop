@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Railway Crossing AI System
+Comment=Deteksi kendaraan perlintasan kereta
+Exec=RailwayCrossingAI
+Icon=railway-crossing-ai
+Categories=Utility;
+Terminal=false

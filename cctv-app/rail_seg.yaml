@@ -1,0 +1,10 @@
+# Dataset segmentasi zona perlintasan.
+# Letakkan gambar dan label YOLO-seg sesuai struktur di bawah.
+path: dataset
+train: images/train
+val: images/val
+
+nc: 2
+names:
+  0: track_area      # Zona B merah: area sepanjang rel/perlintasan
+  1: approach_area   # Zona A kuning: area pendekatan di luar rel

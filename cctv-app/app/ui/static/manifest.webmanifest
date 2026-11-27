@@ -1,0 +1,19 @@
+{
+  "name": "Railway Crossing AI System",
+  "short_name": "Railway AI",
+  "description": "Sistem deteksi kendaraan di perlintasan kereta api",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#06111f",
+  "theme_color": "#071426",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
