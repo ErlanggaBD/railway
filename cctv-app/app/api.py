@@ -8,17 +8,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from . import __version__, config
-from .paths import first_run_seed
-
-first_run_seed()
-
 from .config import (
     ZONE_HISTORY_FILE,
     ZoneConfig,
@@ -28,6 +24,7 @@ from .config import (
 )
 from .detector import DetectionService
 from .event_store import EventStore
+from .serial_link import list_ports
 
 store = EventStore()
 service = DetectionService(store)
@@ -55,6 +52,42 @@ class ModePayload(BaseModel):
 
 class RecPayload(BaseModel):
     active: bool
+
+
+class SourcePayload(BaseModel):
+    source: str = ""
+    label: str = ""
+
+
+def _normalisasi_sumber(source: str) -> str:
+    """Terima URL RTSP/HTTP(S), index kamera, atau file video yang ada."""
+    nilai = str(source).strip()
+    if not nilai:
+        # Kosong = kosongkan monitoring, jangan balik ke video default.
+        return ""
+    if nilai.lower().startswith(("rtsp://", "http://", "https://")):
+        return nilai
+    if nilai.isdigit():
+        return nilai
+    if (config.ROOT / nilai).is_file() or Path(nilai).is_file():
+        return nilai
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            "Sumber tidak dikenali. Pakai rtsp://..., http(s)://.../index.m3u8, "
+            "index kamera (0), atau path file video."
+        ),
+    )
+
+
+def _mask_source(source: Any) -> str:
+    """Samarkan user:password pada URL RTSP/HTTP sebelum dikirim ke UI."""
+    nilai = str(source or "")
+    return re.sub(
+        r"(?i)\b([a-z][a-z0-9+.-]*://)[^/@\s]+:[^/@\s]+@",
+        r"\1***:***@",
+        nilai,
+    )
 
 
 def _daftar_zona(data: Any) -> list[ZoneRect]:
@@ -88,7 +121,6 @@ def index(request: Request) -> Any:
             "version": __version__,
             "location": f"{config.LOCATION_ID} | {config.LOCATION_NAME}",
             "camera": config.CAMERA_ID,
-            "desktop": config.DESKTOP,
         }
     )
     return HTMLResponse(html)
@@ -99,18 +131,150 @@ def health() -> dict[str, Any]:
     return {"status": "ok", "versi": __version__, "deteksi": config.DETECTION_ENABLED}
 
 
+@app.get("/api/source")
+def api_source() -> dict[str, Any]:
+    return service.get_source()
+
+
+@app.post("/api/source")
+def api_source_set(payload: SourcePayload) -> dict[str, Any]:
+    sumber = _normalisasi_sumber(payload.source)
+    hasil = service.set_source(sumber, payload.label)
+    if hasil["status"] == "Gagal":
+        raise HTTPException(
+            status_code=400, detail=hasil.get("error") or "Gagal membuka sumber"
+        )
+    config.save_source(sumber, payload.label)
+    return hasil
+
+
 @app.get("/api/state")
 def api_state() -> dict[str, Any]:
     state = dict(service.state)
     state["events"] = store.get_recent(5)
     state["zones"] = service.zones.to_dict()
     state["versi"] = __version__
+    kamera = state.get("kamera")
+    if isinstance(kamera, dict):
+        kamera["sumber"] = _mask_source(kamera.get("sumber"))
     return state
 
 
 @app.get("/api/events")
-def api_events(limit: int = 50) -> dict[str, Any]:
-    return {"events": store.get_events(limit)}
+def api_events(
+    limit: int = 50,
+    zona: str | None = None,
+    jenis: str | None = None,
+    periode: str = "semua",
+    tanggal: str | None = None,
+    sumber: str | None = None,
+    tipe: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "events": store.get_all_events(
+            limit, zona, jenis, periode, tanggal, sumber, tipe
+        ),
+        "filter": {
+            "zona": zona or "",
+            "jenis": jenis or "",
+            "periode": periode,
+            "tanggal": tanggal or "",
+            "sumber": sumber or "semua",
+            "tipe": tipe or "",
+        },
+    }
+
+
+@app.get("/api/hardware/events")
+def api_hardware_events(
+    limit: int = 50,
+    periode: str = "semua",
+    tanggal: str | None = None,
+    tipe: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "events": store.get_hardware_events(limit, periode, tanggal, tipe),
+        "filter": {
+            "periode": periode,
+            "tanggal": tanggal or "",
+            "tipe": tipe or "",
+        },
+    }
+
+
+@app.get("/api/recordings")
+def api_recordings() -> dict[str, Any]:
+    config.REC_DIR.mkdir(parents=True, exist_ok=True)
+    hasil = []
+    for path in config.REC_DIR.iterdir():
+        if not path.is_file() or path.suffix.lower() != ".mp4":
+            continue
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        hasil.append(
+            {
+                "nama": path.name,
+                "ukuran": info.st_size,
+                "waktu": datetime.fromtimestamp(info.st_mtime).isoformat(
+                    timespec="seconds"
+                ),
+                "url": f"/recordings/{path.name}",
+            }
+        )
+    hasil.sort(key=lambda item: item["waktu"], reverse=True)
+    return {
+        "recordings": hasil,
+        "folder": str(config.REC_DIR.relative_to(config.ROOT)),
+        "aktif": service.recording,
+    }
+
+
+@app.get("/recordings/{filename}")
+def recordings_file(filename: str) -> Any:
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", filename):
+        raise HTTPException(status_code=400, detail="Nama file tidak valid")
+    path = (config.REC_DIR / filename).resolve()
+    if path.parent != config.REC_DIR.resolve() or not path.is_file():
+        raise HTTPException(status_code=404, detail="File rekaman tidak ditemukan")
+    return FileResponse(str(path), filename=filename, media_type="video/mp4")
+
+
+@app.get("/api/config")
+def api_config() -> dict[str, Any]:
+    sumber = config.load_source_info()
+    return {
+        "versi": __version__,
+        "waktu": datetime.now().isoformat(timespec="seconds"),
+        "lokasi": {
+            "id": config.LOCATION_ID,
+            "nama": config.LOCATION_NAME,
+        },
+        "kamera": {
+            "id": config.CAMERA_ID,
+            "sumber": _mask_source(sumber["source"]),
+            "label": sumber["label"],
+            "status": service.get_source()["status"],
+            "updated_at": sumber["updated_at"],
+        },
+        "deteksi": config.DETECTION_ENABLED,
+        "model": config.MODEL_PATH,
+        "lebar_stream": config.STREAM_WIDTH,
+        "zona": {
+            "version": service.zones.version,
+            "updated_at": service.zones.updated_at,
+            "admin": service.zones.admin,
+            "warning": len(service.zones.warning),
+            "critical": len(service.zones.critical),
+        },
+        "path": {
+            "database": str(config.DB_FILE.relative_to(config.ROOT)),
+            "event": str(config.EVENT_DIR.relative_to(config.ROOT)),
+            "rekaman": str(config.REC_DIR.relative_to(config.ROOT)),
+            "sumber": str(config.SOURCE_FILE.relative_to(config.ROOT)),
+        },
+    }
 
 
 @app.get("/api/stats")
@@ -188,8 +352,52 @@ def api_zones_previous() -> dict[str, Any]:
 
 @app.post("/api/gate")
 def api_gate(payload: GatePayload) -> dict[str, Any]:
-    service.set_gate(payload.closed)
-    return {"palang": "TERTUTUP" if payload.closed else "TERBUKA"}
+    diterapkan = service.set_gate(payload.closed)
+    hasil = service.get_gate()
+    hasil["diterapkan"] = diterapkan
+    return hasil
+
+
+@app.get("/api/settings")
+def api_settings() -> dict[str, Any]:
+    return {
+        "settings": service.hardware.get_settings(),
+        "status": service.hardware.get_status(),
+    }
+
+
+@app.post("/api/settings")
+def api_update_settings(payload: dict[str, Any]) -> dict[str, Any]:
+    try:
+        settings = service.hardware.update_settings(payload)
+    except (ValueError, KeyError, OSError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "settings": settings,
+        "status": service.hardware.get_status(),
+    }
+
+
+@app.get("/api/ports")
+def api_ports() -> dict[str, Any]:
+    try:
+        ports = list_ports()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {
+        "ports": ports,
+        "current": str(service.hardware.settings["serial"].get("port", "")),
+    }
+
+
+@app.get("/api/hardware")
+def api_hardware() -> dict[str, Any]:
+    return service.hardware.get_status()
+
+
+@app.post("/api/hardware/test")
+def api_hardware_test() -> dict[str, Any]:
+    return service.hardware.test_link()
 
 
 @app.post("/api/mode")

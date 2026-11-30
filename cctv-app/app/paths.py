@@ -62,9 +62,10 @@ def first_run_seed() -> None:
     """Salin konfigurasi bawaan sekali saat aplikasi pertama dijalankan."""
     if not FROZEN:
         return
-    target = DATA_DIR / "zones.json"
-    if target.exists():
-        return
-    sumber = resource("zones.json")
-    if sumber.exists():
-        target.write_bytes(sumber.read_bytes())
+    for nama in ("zones.json", "settings.json", "camera_source.json"):
+        target = DATA_DIR / nama
+        if target.exists():
+            continue
+        sumber = resource(nama)
+        if sumber.exists():
+            target.write_bytes(sumber.read_bytes())

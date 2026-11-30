@@ -308,7 +308,7 @@ cd $HOME/Documents/DEV/cctv-railway
 source .venv/bin/activate
 ```
 
-### 7.0 Aplikasi web (versi 1.4.0)
+### 7.0 Aplikasi web (versi 1.4.4)
 
 Backend deteksi dan UI dipisah. UI memakai FastAPI, HTML, CSS, dan JavaScript
 tanpa CDN. Halaman yang sudah jadi: Monitoring, Statistics, Zone Configuration.
@@ -1131,12 +1131,12 @@ induk tidak diubah.
 ### Cara operator memakai
 
 **Windows**
-1. Jalankan `RailwayCrossingAI-Setup-v1.4.0.exe`.
+1. Jalankan `RailwayCrossingAI-Setup-v1.4.4.exe`.
 2. Klik ikon **Railway Crossing AI System** di Desktop atau Start Menu.
 3. Jendela aplikasi muncul. Tidak perlu membuka browser atau terminal.
 
 **Linux**
-1. Beri izin eksekusi: `chmod +x RailwayCrossingAI-v1.4.0.AppImage`.
+1. Beri izin eksekusi: `chmod +x RailwayCrossingAI-v1.4.4.AppImage`.
 2. Jalankan file tersebut, lalu klik ikon bila perlu.
 
 Aplikasi tidak dijalankan otomatis saat komputer booting. Operator membuka
@@ -1149,10 +1149,23 @@ manual lewat ikon.
 | Windows | `%APPDATA%\RailwayCrossingAI\` |
 | Linux | `~/.local/share/railway-crossing-ai/` |
 
-Folder itu berisi `zones.json`, `zone_history.json`, `railway.db`, `events/`,
-`recordings/`, dan `rekap_kendaraan.csv`. Saat first run, `zones.json` bawaan
-disalin ke folder data. Resource seperti template, CSS, JS, dan `yolov8n.pt`
-dibaca dari bundle sehingga tidak ikut tertimpa saat uninstall.
+Folder itu berisi `zones.json`, `zone_history.json`, `settings.json`,
+`camera_source.json`, `railway.db`, `events/`, `recordings/`, dan
+`rekap_kendaraan.csv`. Saat first run, keempat file JSON bawaan disalin ke folder
+data. Resource seperti template, CSS, JS, dan `yolov8n.pt` dibaca dari bundle
+sehingga tidak ikut tertimpa saat uninstall.
+
+### Arduino Uno (opsional)
+
+Installer dibawa dalam mode `simulasi` dan `serial.port` kosong. Salinan web di
+folder induk memakai mode `nyata` dengan `/dev/ttyUSB0`. Setelah wiring selesai,
+pilih COM port Arduino lewat pengaturan hardware di UI, lalu ubah mode menjadi
+`nyata`. Perubahan tersimpan di `settings.json` pada folder data operator.
+
+Firmware ada di `firmware/uno_jpl/uno_jpl.ino` dengan baud `115200`. Pin:
+`D2` = palang OPEN, `D3` = palang CLOSE, `D6` = emergency, `D7` = buzzer.
+Input `D2`, `D3`, dan `D6` aktif `LOW` memakai `INPUT_PULLUP`; buzzer aktif
+`HIGH`. Bila OPEN dan CLOSE aktif bersamaan, status CLOSE yang dipakai.
 
 ### Membangun paket
 
@@ -1171,8 +1184,8 @@ Hasil:
 
 ```text
 dist/RailwayCrossingAI/                       hasil PyInstaller onedir
-dist/installer/RailwayCrossingAI-Setup-v1.4.0.exe
-dist/RailwayCrossingAI-v1.4.0.AppImage
+dist/installer/RailwayCrossingAI-Setup-v1.4.4.exe
+dist/RailwayCrossingAI-v1.4.4.AppImage
 ```
 
 `desktop_main.py` menjalankan Uvicorn di `127.0.0.1` dengan port otomatis, lalu

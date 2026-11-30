@@ -1,5 +1,5 @@
 #define AppName "Railway Crossing AI System"
-#define AppVersion "1.4.0"
+#define AppVersion "1.4.4"
 #define AppExeName "RailwayCrossingAI.exe"
 
 [Setup]
@@ -7,7 +7,7 @@ AppId={{D7E4C1B2-9A31-4F6C-8B0E-2C5F7A91D310}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} v{#AppVersion}
-Publisher=Railway Crossing AI
+AppPublisher=Railway Crossing AI
 DefaultDirName={autopf}\RailwayCrossingAI
 DefaultGroupName={#AppName}
 OutputDir=..\dist\installer

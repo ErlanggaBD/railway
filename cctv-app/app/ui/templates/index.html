@@ -7,8 +7,7 @@
   <title>Railway Crossing AI System</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <link rel="stylesheet" href="/static/styles.css">
-  <script>window.RAILWAY_DESKTOP = {{ 'true' if desktop else 'false' }};</script>
+  <link rel="stylesheet" href="/static/styles.css?v=1.4.4">
 </head>
 <body>
 <div class="app">
@@ -66,6 +65,7 @@
       </div>
       <div class="header-right">
         <span class="badge badge-green">Sistem Online</span>
+        <span id="hardwareBadge" class="badge badge-muted">Simulasi</span>
         <div class="clock">
           <div id="tanggal">--</div>
           <div id="jam" class="jam">--:--:--</div>
@@ -84,7 +84,14 @@
           <div class="card camera-card">
             <div class="card-head">
               <h2>Live Camera</h2>
-              <div class="camera-id">{{ camera }} · 2688 x 1520</div>
+              <span id="monitorModeBadge" class="badge badge-muted">Simulasi</span>
+              <div class="camera-id" id="cameraId">{{ camera }} · 2688 x 1520</div>
+            </div>
+            <div class="source-controls" data-source-control>
+              <input class="source-input" type="text" placeholder="Ketik alamat IP / URL: https://host:1990/Nama/index.m3u8 atau rtsp://user:pass@IP:554/...">
+              <button class="btn btn-sm source-apply">Tembak IP</button>
+              <button class="btn btn-sm ghost source-clear">Kosongkan</button>
+              <span class="badge badge-muted source-status">Belum ada sumber</span>
             </div>
             <div class="camera-wrap" id="cameraWrap">
               <img id="videoFeed" src="/video_feed" alt="Live CCTV">
@@ -217,9 +224,13 @@
               <h2>Live Camera Preview</h2>
               <div class="preview-meta">
                 <span id="resolusiKamera">2688 x 1520</span>
-                <span class="badge badge-green">LIVE</span>
-                <select id="pilihKamera"><option>{{ camera }}</option></select>
               </div>
+            </div>
+            <div class="source-controls" data-source-control>
+              <input class="source-input" type="text" placeholder="https://host:1990/Nama/index.m3u8 atau rtsp://user:pass@IP:554/...">
+              <button class="btn btn-sm source-apply">Tembak IP</button>
+              <button class="btn btn-sm ghost source-clear">Kosongkan</button>
+              <span class="badge badge-muted source-status">Belum ada sumber</span>
             </div>
             <div class="tabs">
               <button class="tab active" data-tab="edit">Pengaturan Zona</button>
@@ -268,17 +279,217 @@
         </div>
       </section>
 
-      <!-- PLACEHOLDER HALAMAN LAIN -->
-      <section class="page" id="page-placeholder">
-        <div class="card placeholder">
-          <h2 id="placeholderTitle">Halaman</h2>
-          <p>Halaman ini akan tersedia pada rilis berikutnya.</p>
+      <!-- HALAMAN 4: EVENT HISTORY -->
+      <section class="page" id="page-events">
+        <div class="card filter-card">
+          <div class="filter-row">
+            <label>Periode
+              <select id="eventPeriode">
+                <option value="semua">Semua Waktu</option>
+                <option value="hari_ini">Hari Ini</option>
+                <option value="kemarin">Kemarin</option>
+                <option value="minggu_ini">Minggu Ini</option>
+                <option value="7_hari">7 Hari Terakhir</option>
+              </select>
+            </label>
+            <label>Tanggal
+              <input id="eventTanggal" type="date">
+            </label>
+            <label>Sumber
+              <select id="eventSumber">
+                <option value="semua">Semua Sumber</option>
+                <option value="kendaraan">Kendaraan</option>
+                <option value="hardware">Hardware</option>
+              </select>
+            </label>
+            <label>Tipe Hardware
+              <select id="eventTipe">
+                <option value="">Semua Tipe</option>
+                <option value="heartbeat_timeout">heartbeat_timeout</option>
+                <option value="link_connected">link_connected</option>
+                <option value="link_disconnected">link_disconnected</option>
+                <option value="alarm_command">alarm_command</option>
+                <option value="frame_error">frame_error</option>
+                <option value="palang_change">palang_change</option>
+                <option value="state_update">state_update</option>
+                <option value="module_update">module_update</option>
+              </select>
+            </label>
+            <label>Zona
+              <select id="eventZona">
+                <option value="">Semua Zona</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="WARNING">Warning</option>
+                <option value="CLEAR">Clear</option>
+              </select>
+            </label>
+            <label>Jenis
+              <select id="eventJenis">
+                <option value="">Semua Jenis</option>
+                <option value="Mobil">Mobil</option>
+                <option value="Motor">Motor</option>
+                <option value="Truk">Truk</option>
+                <option value="Bus">Bus</option>
+                <option value="Pejalan Kaki">Pejalan Kaki</option>
+                <option value="SISTEM">Sistem</option>
+              </select>
+            </label>
+            <label>Batas
+              <select id="eventLimit">
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="200">200</option>
+              </select>
+            </label>
+            <button id="eventRefresh" class="btn btn-sm">Refresh</button>
+            <a href="/api/export" class="btn btn-sm ghost">Ekspor CSV</a>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Riwayat Kejadian <span class="count" id="eventCount">(0)</span></h2>
+            <span class="muted" id="eventInfo">-</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Waktu</th><th>Sumber</th><th>ID</th><th>Jenis / Tipe</th><th>Zona</th><th>Durasi</th><th>Palang</th><th>Bukti / Detail</th></tr></thead>
+              <tbody id="eventRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 5: VIDEO RECORDING -->
+      <section class="page" id="page-recording">
+        <div class="card filter-card">
+          <div class="filter-row">
+            <div id="recSummary" class="rec-summary">Memuat status rekaman…</div>
+            <button id="recToggle" class="btn btn-sm">Mulai Rekam</button>
+            <button id="recRefresh" class="btn btn-sm ghost">Refresh</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h2>File Rekaman <span class="count" id="recCount">(0)</span></h2>
+            <span class="muted" id="recFolder">recordings/</span>
+          </div>
+          <div id="recList" class="file-list"><div class="empty">Belum ada rekaman.</div></div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 6: DEVICE HEALTH -->
+      <section class="page" id="page-health">
+        <div class="card filter-card">
+          <div class="filter-row">
+            <div class="rec-summary">Status perangkat dibaca langsung dari pipeline deteksi.</div>
+            <span class="muted" id="healthUpdated">-</span>
+            <button id="healthRefresh" class="btn btn-sm">Refresh</button>
+          </div>
+        </div>
+        <div class="section-stack">
+          <div class="card">
+            <div class="card-head"><h2>Ringkasan Perangkat</h2><span id="healthAi" class="badge badge-muted">-</span></div>
+            <div id="healthGrid" class="health-grid"><div class="empty">Perangkat belum dibaca.</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Sumber Kamera</h2></div>
+            <div id="healthKamera" class="info-grid">-</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HALAMAN 7: SYSTEM SETTINGS -->
+      <section class="page" id="page-settings">
+        <div class="section-stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>Hardware & Komunikasi</h2>
+              <span id="hwStatus" class="badge badge-muted">Simulasi</span>
+            </div>
+            <div class="tabs hardware-tabs">
+              <button class="tab active" data-hw-tab="serial">Serial</button>
+              <button class="tab" data-hw-tab="lora">LoRa</button>
+              <button class="tab" data-hw-tab="alarm">Alarm & Output</button>
+            </div>
+            <div class="hw-panel" data-hw-panel="serial">
+              <label>Mode
+                <select id="hwMode">
+                  <option value="simulasi">Simulasi</option>
+                  <option value="nyata">Nyata</option>
+                </select>
+              </label>
+              <label>Port USB
+                <select id="hwPort"><option value="">Belum dipilih</option></select>
+              </label>
+              <button id="hwRefreshPorts" class="btn btn-sm ghost" type="button">Refresh Port</button>
+              <label>Baudrate
+                <input id="hwBaud" type="number" min="1200" max="921600" step="1">
+              </label>
+              <button id="hwTest" class="btn btn-sm ghost" type="button">Uji Koneksi</button>
+              <span id="hwTestInfo" class="badge badge-muted">Belum diuji</span>
+            </div>
+            <div class="hw-panel" data-hw-panel="lora" hidden>
+              <label class="check-row"><input id="hwLoraEnabled" type="checkbox"> Aktifkan LoRa</label>
+              <label>Target lokomotif
+                <input id="hwLoraTarget" type="text">
+              </label>
+              <label>Baudrate LoRa
+                <input id="hwLoraBaud" type="number" min="1200" max="115200" step="1">
+              </label>
+              <div id="hwLoraPins" class="info-grid">-</div>
+            </div>
+            <div class="hw-panel" data-hw-panel="alarm" hidden>
+              <label>Fail mode saat heartbeat putus
+                <select id="hwFailMode">
+                  <option value="alarm_off">alarm_off</option>
+                  <option value="alarm_on">alarm_on</option>
+                </select>
+              </label>
+              <label>Delay alarm ON (detik)
+                <input id="hwDelayOn" type="number" min="0" step="0.1">
+              </label>
+              <label>Delay alarm OFF (detik)
+                <input id="hwDelayOff" type="number" min="0" step="0.1">
+              </label>
+              <label class="check-row"><input id="hwMp3Enabled" type="checkbox"> Aktifkan MP3</label>
+              <label>Track alarm
+                <input id="hwMp3Track" type="number" min="1" step="1">
+              </label>
+              <div id="hwAlarmPins" class="info-grid">-</div>
+            </div>
+            <p class="hint" id="hwHint">Parameter dibaca dari settings.json. Pin UART memakai nilai default asumsi sampai dikonfirmasi.</p>
+            <div class="inline-controls">
+              <button id="hwSave" class="btn btn-sm">Simpan & Terapkan</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Informasi Sistem</h2>
+              <span class="muted" id="setUpdated">-</span>
+            </div>
+            <div id="setInfo" class="info-grid">Memuat konfigurasi…</div>
+            <div class="inline-controls">
+              <button id="setGate" class="btn btn-sm ghost">Simulasikan Palang</button>
+              <button id="setMode" class="btn btn-sm ghost">Ubah Mode</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Sumber Kamera</h2></div>
+            <p class="hint">Ketik alamat lengkap. Kata sandi RTSP tidak ditampilkan di halaman ini.</p>
+            <div class="source-controls" data-source-control>
+              <input class="source-input" type="text" placeholder="https://host:1990/Nama/index.m3u8 atau rtsp://user:pass@IP:554/...">
+              <button class="btn btn-sm source-apply">Tembak IP</button>
+              <button class="btn btn-sm ghost source-clear">Kosongkan</button>
+              <span class="badge badge-muted source-status">Belum ada sumber</span>
+            </div>
+            <div id="setSourceInfo" class="info-grid">-</div>
+          </div>
         </div>
       </section>
     </div>
   </main>
 </div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=1.4.4"></script>
 </body>
 </html>

@@ -40,6 +40,19 @@ memakai level aktif `LOW`.
 Mute default aktif `HIGH`. Bila modul memakai aktif `LOW`, ubah
 `MUTE_ACTIVE_HIGH` di sketch.
 
+### Arduino Uno JPL
+
+| Fungsi | Pin | Level aktif |
+|---|---|---|
+| STATUS OPEN | D2 | LOW, `INPUT_PULLUP` |
+| STATUS CLOSE | D3 | LOW, `INPUT_PULLUP` |
+| TOMBOL EMERGENCY | D6 | LOW, `INPUT_PULLUP` |
+| BUZZER | D7 | HIGH |
+
+Sketch `uno_jpl` memakai USB serial `115200`, mengirim `STATE` tiap `500 ms`,
+membalas `PING` dengan `PONG`, dan mengontrol D7 lewat `CMD SET_ALARM`.
+LoRa dan MP3 tidak dipakai, jadi nonaktifkan keduanya di `settings.json`.
+
 ## Peringatan tegangan
 
 Sinyal palang bisa berupa `12/24 V`. Sinyal itu **wajib** lewat optocoupler
@@ -88,6 +101,11 @@ arduino-cli compile \
   --fqbn arduino:avr:nano:cpu=atmega328 \
   --libraries firmware/libraries \
   firmware/nano_loko
+
+arduino-cli compile \
+  --fqbn arduino:avr:uno \
+  --libraries firmware/libraries \
+  firmware/uno_jpl
 ```
 
 Upload:
@@ -95,6 +113,7 @@ Upload:
 ```bash
 arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 firmware/esp32_jpl
 arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:nano:cpu=atmega328 firmware/nano_loko
+arduino-cli upload -p /dev/ttyUSB0 --fqbn arduino:avr:uno firmware/uno_jpl
 ```
 
 Ganti port dengan hasil `/api/ports` atau `arduino-cli board list`.

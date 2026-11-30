@@ -17,7 +17,7 @@ echo [3/3] Inno Setup
 if not exist "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" goto :tanpa_inno
 "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" desktop\setup.iss
 if errorlevel 1 goto :gagal
-echo Selesai: dist\installer\RailwayCrossingAI-Setup-v1.4.0.exe
+echo Selesai: dist\installer\RailwayCrossingAI-Setup-v1.4.4.exe
 exit /b 0
 
 :tanpa_inno

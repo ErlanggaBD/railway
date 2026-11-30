@@ -14,6 +14,7 @@ let currentPage = "monitoring";
 let stateData = null;
 let statsData = null;
 let zonesData = null;
+let hardwareSettings = null;
 let draft = null;
 let selected = { jenis: "warning", index: 0 };
 let editMode = "move";
@@ -24,7 +25,14 @@ async function api(path, options = {}) {
     headers: { "Content-Type": "application/json" },
     ...options,
   });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail = body.detail || detail;
+    } catch (_) {}
+    throw new Error(`${res.status} ${detail}`);
+  }
   return res.json();
 }
 
@@ -90,16 +98,23 @@ function bukaHalaman(nama) {
   $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.page === nama));
   $$(".page").forEach((p) => p.classList.remove("active"));
 
-  const dikenal = ["monitoring", "statistics", "zones"];
-  if (dikenal.includes(nama)) {
-    $(`#page-${nama}`).classList.add("active");
-    if (nama === "statistics") refreshStats();
-    if (nama === "zones") refreshZones();
-  } else {
-    $("#placeholderTitle").textContent =
-      $$(".nav-item").find((b) => b.dataset.page === nama)?.textContent.trim() || "Halaman";
-    $("#page-placeholder").classList.add("active");
-  }
+  const dikenal = [
+    "monitoring",
+    "events",
+    "recording",
+    "statistics",
+    "zones",
+    "settings",
+    "health",
+  ];
+  if (!dikenal.includes(nama)) return;
+  $(`#page-${nama}`).classList.add("active");
+  if (nama === "statistics") refreshStats();
+  if (nama === "zones") refreshZones();
+  if (nama === "events") refreshEvents();
+  if (nama === "recording") refreshRecordings();
+  if (nama === "health") refreshState();
+  if (nama === "settings") refreshSettings();
 }
 
 $$('[data-page]').forEach((el) =>
@@ -112,6 +127,33 @@ $$('[data-page]').forEach((el) =>
 /* ------------------------------------------------------------------ */
 /* Monitoring                                                         */
 /* ------------------------------------------------------------------ */
+function badgeHardware(teks) {
+  const status = teks || "Simulasi";
+  const kelas =
+    status === "Terhubung"
+      ? "badge badge-green"
+      : status === "Terputus"
+      ? "badge badge-red"
+      : "badge badge-muted";
+  return `<span class="${kelas}">${escapeHtml(status)}</span>`;
+}
+
+function renderStatusLabel(teks) {
+  const status = teks || "Simulasi";
+  const kelas =
+    status === "Terhubung"
+      ? "badge badge-green"
+      : status === "Terputus"
+      ? "badge badge-red"
+      : "badge badge-muted";
+  ["#hardwareBadge", "#monitorModeBadge", "#hwStatus"].forEach((sel) => {
+    const el = $(sel);
+    if (!el) return;
+    el.textContent = status;
+    el.className = kelas;
+  });
+}
+
 function renderStatus(s) {
   const palang = $("#stPalang");
   palang.textContent = s.palang;
@@ -125,7 +167,9 @@ function renderStatus(s) {
   $("#stSirine").className = aktif ? "badge badge-red" : "badge badge-muted";
   $("#stLamp").textContent = aktif ? "AKTIF" : "NONAKTIF";
   $("#stLamp").className = aktif ? "badge badge-red" : "badge badge-muted";
-  $("#stKom").textContent = s.komunikasi;
+  const statusHardware = s.komunikasi || s.hardware?.status || "Simulasi";
+  $("#stKom").textContent = statusHardware;
+  renderStatusLabel(statusHardware);
 
   const btnGate = $("#btnGate");
   btnGate.textContent = s.palang === "TERTUTUP" ? "Simulasikan Palang TERBUKA" : "Simulasikan Palang TERTUTUP";
@@ -135,6 +179,17 @@ function renderStatus(s) {
   $("#recStatus").className = s.recording ? "badge badge-red" : "badge badge-muted";
   $("#btnRec").classList.toggle("active", Boolean(s.recording));
   $("#frameInfo").textContent = `${s.objek?.length || 0} objek terdeteksi · ${s.waktu || ""}`;
+
+  const kamera = s.kamera || {};
+  const live = kamera.status_sumber === "Live";
+  const cameraId = $("#cameraId");
+  if (cameraId && live) {
+    cameraId.textContent = kamera.label_sumber || kamera.sumber || "-";
+  }
+  const resolusi = $("#resolusiKamera");
+  if (resolusi) {
+    resolusi.textContent = live ? kamera.resolusi || "-" : "Menunggu sumber";
+  }
 }
 
 function renderObjek(s) {
@@ -210,7 +265,7 @@ function renderPerangkat(p) {
     ["I/O (DI/DO)", p.io],
     ["Penyimpanan", `${p.penyimpanan?.persen ?? 0}% · ${p.penyimpanan?.gb ?? 0} GB`],
     ["Suhu Sistem", `${p.suhu ?? "-"} °C`],
-    ["Komunikasi", p.kamera === "Simulasi" ? "Simulasi" : "Terhubung"],
+    ["Komunikasi", stateData?.komunikasi || "Simulasi"],
   ];
   $("#deviceStatus").innerHTML = items
     .map(
@@ -280,6 +335,8 @@ async function refreshState() {
     renderEvents(stateData.events || []);
     renderPerangkat(stateData.perangkat);
     renderStatistikHariIni(stateData.statistik_hari_ini);
+    if (currentPage === "health") renderHealth(stateData);
+    if (currentPage === "recording") renderRecordingControls(stateData);
   } catch (err) {
     console.error("Gagal memuat state", err);
   }
@@ -875,6 +932,112 @@ async function refreshZones() {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Sumber kamera / "tembak IP"                                        */
+/* ------------------------------------------------------------------ */
+function sumberControls() {
+  return $$("[data-source-control]");
+}
+
+function setStatusSumber(blok, teks, kelas) {
+  const status = blok?.querySelector(".source-status");
+  if (!status) return;
+  status.textContent = teks;
+  status.className = `badge ${kelas}`;
+}
+
+function tampilkanSumber(info) {
+  sumberControls().forEach((blok) => {
+    const input = blok.querySelector(".source-input");
+    if (input) input.value = info.source || "";
+    if (info.status === "Live") {
+      setStatusSumber(blok, `LIVE · ${info.label || info.source}`, "badge-green");
+    } else if (info.status === "Gagal") {
+      setStatusSumber(
+        blok,
+        `Gagal${info.error ? " · " + info.error : ""}`,
+        "badge-red"
+      );
+    } else {
+      setStatusSumber(blok, info.status || "Belum ada sumber", "badge-muted");
+    }
+  });
+  const cameraId = $("#cameraId");
+  if (cameraId) {
+    cameraId.textContent =
+      info.status === "Live" ? info.label || info.source : "Belum ada sumber";
+  }
+  const resolusi = $("#resolusiKamera");
+  if (resolusi) {
+    resolusi.textContent =
+      info.status === "Live" ? "Menghubungkan…" : "Menunggu sumber";
+  }
+}
+
+async function refreshSource() {
+  try {
+    tampilkanSumber(await api("/api/source"));
+  } catch (err) {
+    console.error("Gagal memuat sumber", err);
+  }
+}
+
+async function tembakSource(blok) {
+  const input = blok?.querySelector(".source-input");
+  const sumber = (input?.value || "").trim();
+  if (!sumber) {
+    notify("Isi alamat IP / URL kamera dulu.");
+    input?.focus();
+    return;
+  }
+  sumberControls().forEach((item) =>
+    setStatusSumber(item, "Menghubungkan…", "badge-muted")
+  );
+  try {
+    const hasil = await post("/api/source", {
+      source: sumber,
+      label: "IP / URL manual",
+    });
+    tampilkanSumber(hasil);
+    notify(
+      hasil.status === "Live"
+        ? `Sumber aktif: ${hasil.source}`
+        : `Sumber: ${hasil.status}`
+    );
+    refreshState();
+    if (currentPage === "settings") refreshSettings();
+  } catch (err) {
+    sumberControls().forEach((item) => setStatusSumber(item, "Gagal", "badge-red"));
+    notify(`Gagal tembak sumber: ${err.message}`);
+  }
+}
+
+async function kosongkanSource() {
+  sumberControls().forEach((item) =>
+    setStatusSumber(item, "Mengosongkan…", "badge-muted")
+  );
+  try {
+    const hasil = await post("/api/source", { source: "", label: "" });
+    tampilkanSumber(hasil);
+    notify("Sumber dikosongkan.");
+    refreshState();
+    if (currentPage === "settings") refreshSettings();
+  } catch (err) {
+    sumberControls().forEach((item) => setStatusSumber(item, "Gagal", "badge-red"));
+    notify(`Gagal mengosongkan sumber: ${err.message}`);
+  }
+}
+
+sumberControls().forEach((blok) => {
+  blok.querySelector(".source-apply")?.addEventListener("click", () =>
+    tembakSource(blok)
+  );
+  blok.querySelector(".source-clear")?.addEventListener("click", kosongkanSource);
+  blok.querySelector(".source-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") tembakSource(blok);
+  });
+});
+
 async function simpanZona(apply) {
   try {
     zonesData = await post("/api/zones", {
@@ -923,7 +1086,10 @@ window.addEventListener("resize", drawZones);
 /* ------------------------------------------------------------------ */
 $("#btnGate").addEventListener("click", async () => {
   const closed = stateData?.palang !== "TERTUTUP";
-  await post("/api/gate", { closed });
+  const hasil = await post("/api/gate", { closed });
+  if (hasil.diterapkan === false) {
+    notify("Palang dikendalikan hardware; toggle UI diabaikan.");
+  }
   refreshState();
 });
 $("#btnMode").addEventListener("click", async () => {
@@ -946,16 +1112,437 @@ $("#btnFullscreen").addEventListener("click", () => {
 });
 
 /* ------------------------------------------------------------------ */
+/* Event history                                                      */
+/* ------------------------------------------------------------------ */
+function badgeEvent(zona) {
+  const teks = escapeHtml(zona || "-");
+  if (zona === "CRITICAL") return `<span class="badge badge-red">${teks}</span>`;
+  if (zona === "WARNING") return `<span class="badge badge-yellow">${teks}</span>`;
+  if (zona === "CLEAR") return `<span class="badge badge-green">${teks}</span>`;
+  return `<span class="badge badge-muted">${teks}</span>`;
+}
+
+function badgeSumber(sumber) {
+  const teks = escapeHtml(sumber || "-");
+  if (sumber === "hardware") return `<span class="badge badge-yellow">${teks}</span>`;
+  return `<span class="badge badge-muted">${teks}</span>`;
+}
+
+function renderEventRows(events) {
+  const tabel = $("#eventRows");
+  $("#eventCount").textContent = `(${events.length})`;
+  if (!events.length) {
+    tabel.innerHTML =
+      '<tr><td colspan="8" class="empty">Tidak ada kejadian sesuai filter.</td></tr>';
+    return;
+  }
+  tabel.innerHTML = events
+    .map((e) => {
+      const hardware = e.sumber === "hardware";
+      const gambar = e.crop_path
+        ? `<img src="/${escapeHtml(e.crop_path)}" alt="cuplikan">`
+        : "";
+      const klip = e.clip_path
+        ? `<a class="link" href="/${escapeHtml(e.clip_path)}" download>▶ Klip</a>`
+        : "";
+      const bukti = hardware
+        ? escapeHtml(e.pesan || e.detail || "-")
+        : `${gambar}${klip || (gambar ? "" : "-")}`;
+      return `<tr>
+        <td>${tanggalIndonesia(e.waktu)} ${jamIndonesia(e.waktu)}</td>
+        <td>${badgeSumber(e.sumber)}</td>
+        <td>${escapeHtml(hardware ? "-" : e.tracking_id ?? "-")}</td>
+        <td>${escapeHtml(e.jenis || "-")}</td>
+        <td>${badgeEvent(e.zona)}</td>
+        <td>${hardware ? "-" : `${Number(e.durasi_detik || 0).toFixed(1)} dtk`}</td>
+        <td>${escapeHtml(e.status_palang || "-")}</td>
+        <td>${bukti}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+async function refreshEvents() {
+  const periode = $("#eventPeriode").value;
+  const tanggal = $("#eventTanggal").value;
+  const sumber = $("#eventSumber").value;
+  const tipe = $("#eventTipe").value;
+  const zona = $("#eventZona").value;
+  const jenis = $("#eventJenis").value;
+  const query = new URLSearchParams({ periode, limit: $("#eventLimit").value, sumber });
+  if (tanggal) query.set("tanggal", tanggal);
+  if (tipe) query.set("tipe", tipe);
+  if (zona) query.set("zona", zona);
+  if (jenis) query.set("jenis", jenis);
+  try {
+    const hasil = await api(`/api/events?${query}`);
+    renderEventRows(hasil.events || []);
+    $("#eventInfo").textContent =
+      `${periode.replaceAll("_", " ")}${tanggal ? " · " + tanggal : ""}` +
+      ` · ${sumber}${tipe ? " · " + tipe : ""}` +
+      `${zona ? " · " + zona : ""}${jenis ? " · " + jenis : ""}`;
+  } catch (err) {
+    console.error("Gagal memuat riwayat event", err);
+  }
+}
+
+[
+  "#eventPeriode",
+  "#eventTanggal",
+  "#eventSumber",
+  "#eventTipe",
+  "#eventZona",
+  "#eventJenis",
+  "#eventLimit",
+].forEach((sel) => $(sel).addEventListener("change", refreshEvents));
+$("#eventRefresh").addEventListener("click", refreshEvents);
+
+/* ------------------------------------------------------------------ */
+/* Video recording                                                    */
+/* ------------------------------------------------------------------ */
+function ukuranFile(byte) {
+  const satuan = ["B", "KB", "MB", "GB"];
+  let nilai = Number(byte) || 0;
+  let indeks = 0;
+  while (nilai >= 1024 && indeks < satuan.length - 1) {
+    nilai /= 1024;
+    indeks += 1;
+  }
+  return `${nilai.toFixed(indeks ? 1 : 0)} ${satuan[indeks]}`;
+}
+
+function renderRecordingControls(s) {
+  const aktif = Boolean(s?.recording);
+  $("#recToggle").textContent = aktif ? "Hentikan Rekam" : "Mulai Rekam";
+  $("#recSummary").innerHTML =
+    `<span class="badge ${aktif ? "badge-red" : "badge-muted"}">` +
+    `${aktif ? "REC AKTIF" : "REC OFF"}</span> ` +
+    `<span>Merekam sumber aktif yang sudah dianotasi.</span>`;
+}
+
+function renderRecordings(data) {
+  renderRecordingControls({ recording: data.aktif });
+  $("#recFolder").textContent = data.folder || "recordings/";
+  $("#recCount").textContent = `(${(data.recordings || []).length})`;
+  const daftar = data.recordings || [];
+  $("#recList").innerHTML = daftar.length
+    ? daftar
+        .map(
+          (r) => `<div class="file-row">
+            <div>
+              <div class="name">${escapeHtml(r.nama)}</div>
+              <div class="meta">${tanggalIndonesia(r.waktu)} ${jamIndonesia(r.waktu)} · ${ukuranFile(r.ukuran)}</div>
+            </div>
+            <div class="aksi"><a class="btn btn-sm" href="${escapeHtml(r.url)}" download>Unduh</a></div>
+          </div>`
+        )
+        .join("")
+    : '<div class="empty">Belum ada rekaman. Klik <b>Mulai Rekam</b> pada Monitoring.</div>';
+}
+
+async function refreshRecordings() {
+  try {
+    renderRecordings(await api("/api/recordings"));
+  } catch (err) {
+    console.error("Gagal memuat daftar rekaman", err);
+  }
+}
+
+$("#recRefresh").addEventListener("click", refreshRecordings);
+$("#recToggle").addEventListener("click", async () => {
+  await post("/api/rec", { active: !stateData?.recording });
+  refreshState();
+  refreshRecordings();
+});
+
+/* ------------------------------------------------------------------ */
+/* Device health                                                      */
+/* ------------------------------------------------------------------ */
+function renderHealth(s) {
+  if (!s) return;
+  const p = s.perangkat || {};
+  const k = s.kamera || {};
+  $("#healthUpdated").textContent = `Diperbarui ${jamIndonesia(s.waktu)}`;
+  const aiTeks = p.ai || "-";
+  $("#healthAi").textContent = aiTeks;
+  $("#healthAi").className = `badge ${/error|gagal/i.test(aiTeks) ? "badge-red" : "badge-green"}`;
+
+  const items = [
+    ["Status sumber", k.status_sumber || "-"],
+    ["Sumber aktif", k.label_sumber || k.sumber || "Belum ada sumber"],
+    ["Resolusi", k.resolusi || "-"],
+    ["Mode sistem", s.mode || "-"],
+    ["Palang", s.palang || "-"],
+    ["I/O (DI/DO)", p.io || "-"],
+    ["Penyimpanan", `${p.penyimpanan?.persen ?? 0}% · ${p.penyimpanan?.gb ?? 0} GB`],
+    ["Suhu sistem", p.suhu ? `${p.suhu} °C` : "-"],
+    ["Komunikasi", s.komunikasi || "-"],
+  ];
+  $("#healthGrid").innerHTML = items
+    .map(
+      ([label, nilai]) => `<div class="health-item">
+        <div class="label">${label}</div>
+        <div class="value">${escapeHtml(nilai)}</div>
+        ${
+          label === "Penyimpanan"
+            ? `<div class="progress"><i style="width:${Math.min(100, Number(p.penyimpanan?.persen) || 0)}%"></i></div>`
+            : ""
+        }
+      </div>`
+    )
+    .join("");
+  $("#healthKamera").innerHTML = [
+    ["ID kamera", k.id || "-"],
+    ["Lokasi", k.lokasi || "-"],
+    ["Sumber", k.label_sumber || k.sumber || "Belum ada sumber"],
+    ["Status", k.status_sumber || "-"],
+  ]
+    .map(
+      ([label, nilai]) =>
+        `<div><span>${label}</span><span>${escapeHtml(nilai)}</span></div>`
+    )
+    .join("");
+}
+$("#healthRefresh").addEventListener("click", refreshState);
+
+/* ------------------------------------------------------------------ */
+/* System settings                                                    */
+/* ------------------------------------------------------------------ */
+function infoGrid(pasangan) {
+  return pasangan
+    .map(
+      ([label, nilai]) =>
+        `<div><span>${label}</span><span>${escapeHtml(nilai ?? "-")}</span></div>`
+    )
+    .join("");
+}
+
+function isiFormHardware(cfg) {
+  if (!cfg) return;
+  const hw = cfg.hardware || {};
+  const serial = cfg.serial || {};
+  const modules = cfg.modules || {};
+  const delays = cfg.delays || {};
+  const pins = cfg.pins?.esp32 || {};
+  const nano = cfg.pins?.arduino_nano || {};
+
+  $("#hwMode").value = hw.mode || "simulasi";
+  $("#hwFailMode").value = hw.fail_mode || "alarm_off";
+  $("#hwPort").value = serial.port || "";
+  $("#hwBaud").value = serial.baudrate ?? 115200;
+  $("#hwLoraEnabled").checked = Boolean(modules.lora?.enabled);
+  $("#hwLoraTarget").value = modules.lora?.target_id || "";
+  $("#hwLoraBaud").value = modules.lora?.baudrate ?? 9600;
+  $("#hwMp3Enabled").checked = Boolean(modules.mp3?.enabled);
+  $("#hwMp3Track").value = modules.mp3?.track_alarm ?? 1;
+  $("#hwDelayOn").value = delays.alarm_on ?? 0;
+  $("#hwDelayOff").value = delays.alarm_off ?? 0;
+
+  $("#hwLoraPins").innerHTML = infoGrid([
+    ["UART1 TX", pins.uart1_lora?.tx ?? "-"],
+    ["UART1 RX", pins.uart1_lora?.rx ?? "-"],
+    ["Nano RX", nano.lora_rx ?? "-"],
+    ["Nano TX", nano.lora_tx ?? "-"],
+    ["Catatan", pins.uart1_lora?._asumsi || "Pin belum dikonfirmasi."],
+  ]);
+  $("#hwAlarmPins").innerHTML = infoGrid([
+    ["Lampu siren JPL", pins.lamp_siren_jpl ?? "-"],
+    ["Tombol emergency", pins.emergency_button ?? "-"],
+    ["MP3 TX", pins.uart2_mp3?.tx ?? "-"],
+    ["MP3 RX", pins.uart2_mp3?.rx ?? "-"],
+    ["Catatan", pins.uart2_mp3?._asumsi || "Pin belum dikonfirmasi."],
+  ]);
+}
+
+function isiDaftarPort(ports, current) {
+  const select = $("#hwPort");
+  const dikenal = new Set(ports.map((p) => p.device));
+  const tambahan =
+    current && !dikenal.has(current)
+      ? `<option value="${escapeHtml(current)}">${escapeHtml(current)} (tersimpan)</option>`
+      : "";
+  select.innerHTML =
+    '<option value="">Belum dipilih</option>' +
+    ports
+      .map(
+        (p) =>
+          `<option value="${escapeHtml(p.device)}">${escapeHtml(p.device)} · ${escapeHtml(p.product || p.manufacturer || "Serial")}</option>`
+      )
+      .join("") +
+    tambahan;
+  select.value = current || "";
+}
+
+async function refreshSettings() {
+  try {
+    const cfg = await api("/api/config");
+    const sumber = cfg.kamera || {};
+    const zona = cfg.zona || {};
+    const path = cfg.path || {};
+    $("#setUpdated").textContent = `Diperbarui ${jamIndonesia(cfg.waktu)}`;
+    $("#setInfo").innerHTML = infoGrid([
+      ["Versi aplikasi", cfg.versi],
+      ["Deteksi AI", cfg.deteksi ? "Aktif" : "Nonaktif"],
+      ["Model YOLO", cfg.model],
+      ["Lebar stream", cfg.lebar_stream],
+      ["ID lokasi", cfg.lokasi?.id],
+      ["Nama lokasi", cfg.lokasi?.nama],
+      ["ID kamera", sumber.id],
+      ["Zona aktif", `${zona.version || "-"} · ${zona.warning || 0} kuning · ${zona.critical || 0} merah`],
+      ["Zona diperbarui", zona.updated_at || "-"],
+      ["Database", path.database],
+      ["Folder event", path.event],
+      ["Folder rekaman", path.rekaman],
+    ]);
+    $("#setSourceInfo").innerHTML = infoGrid([
+      ["Sumber tersimpan", sumber.sumber || "Belum ada sumber"],
+      ["Label", sumber.label || "-"],
+      ["Status", sumber.status || "-"],
+      ["Diperbarui", sumber.updated_at || "-"],
+      ["File sumber", path.sumber],
+    ]);
+  } catch (err) {
+    console.error("Gagal memuat konfigurasi", err);
+  }
+
+  try {
+    const hw = await api("/api/settings");
+    hardwareSettings = hw.settings || null;
+    isiFormHardware(hardwareSettings);
+    const status = hw.status?.status || "Simulasi";
+    renderStatusLabel(status);
+    $("#hwTestInfo").textContent = status;
+    $("#hwTestInfo").className =
+      status === "Terhubung"
+        ? "badge badge-green"
+        : status === "Terputus"
+        ? "badge badge-red"
+        : "badge badge-muted";
+  } catch (err) {
+    console.error("Gagal memuat pengaturan hardware", err);
+  }
+
+  try {
+    const ports = await api("/api/ports");
+    isiDaftarPort(ports.ports || [], ports.current || "");
+  } catch (err) {
+    console.error("Gagal memuat daftar port", err);
+  }
+}
+
+$$('[data-hw-tab]').forEach((btn) =>
+  btn.addEventListener("click", () => {
+    $$('[data-hw-tab]').forEach((b) => b.classList.toggle("active", b === btn));
+    $$('[data-hw-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.hwPanel !== btn.dataset.hwTab;
+    });
+  })
+);
+
+$("#hwRefreshPorts").addEventListener("click", async () => {
+  try {
+    const ports = await api("/api/ports");
+    isiDaftarPort(ports.ports || [], ports.current || "");
+    notify(`${ports.ports?.length || 0} port serial ditemukan.`);
+  } catch (err) {
+    notify(`Gagal membaca port: ${err.message}`);
+  }
+});
+
+$("#hwTest").addEventListener("click", async () => {
+  try {
+    const hasil = await post("/api/hardware/test");
+    const status = hasil.status || "Simulasi";
+    const keterangan =
+      hasil.mode === "simulasi"
+        ? "Simulasi · port tidak dibuka"
+        : `${status} · ${hasil.terkirim ? "PING dikirim" : "PING gagal"}`;
+    $("#hwTestInfo").textContent = keterangan;
+    $("#hwTestInfo").className =
+      status === "Terhubung"
+        ? "badge badge-green"
+        : status === "Terputus"
+        ? "badge badge-red"
+        : "badge badge-muted";
+    notify(keterangan);
+  } catch (err) {
+    notify(`Uji koneksi gagal: ${err.message}`);
+  }
+});
+
+$("#hwSave").addEventListener("click", async () => {
+  const mode = $("#hwMode").value;
+  if (
+    mode === "nyata" &&
+    !window.confirm("Aktifkan mode nyata? Pastikan wiring dan tegangan sudah aman.")
+  ) {
+    return;
+  }
+  const patch = {
+    hardware: { mode, fail_mode: $("#hwFailMode").value },
+    serial: {
+      port: $("#hwPort").value,
+      baudrate: Number($("#hwBaud").value),
+    },
+    modules: {
+      lora: {
+        enabled: $("#hwLoraEnabled").checked,
+        target_id: $("#hwLoraTarget").value.trim(),
+        baudrate: Number($("#hwLoraBaud").value),
+      },
+      mp3: {
+        enabled: $("#hwMp3Enabled").checked,
+        track_alarm: Number($("#hwMp3Track").value),
+      },
+    },
+    delays: {
+      alarm_on: Number($("#hwDelayOn").value),
+      alarm_off: Number($("#hwDelayOff").value),
+    },
+  };
+  try {
+    await post("/api/settings", patch);
+    notify("Hardware disimpan dan diterapkan.");
+    refreshSettings();
+    refreshState();
+  } catch (err) {
+    notify(`Gagal menyimpan hardware: ${err.message}`);
+  }
+});
+
+$("#setGate").addEventListener("click", async () => {
+  const hasil = await post("/api/gate", {
+    closed: stateData?.palang !== "TERTUTUP",
+  });
+  if (hasil.diterapkan === false) {
+    notify("Palang dikendalikan hardware; toggle UI diabaikan.");
+  }
+  refreshState();
+});
+$("#setMode").addEventListener("click", async () => {
+  await post("/api/mode", {
+    mode: stateData?.mode === "STANDBY" ? "AKTIF" : "STANDBY",
+  });
+  refreshState();
+});
+
+/* ------------------------------------------------------------------ */
 /* Start                                                              */
 /* ------------------------------------------------------------------ */
 updateClock();
 setInterval(updateClock, 1000);
 refreshState();
+refreshSource();
 setInterval(refreshState, 2000);
 setInterval(() => {
   if (currentPage === "statistics") refreshStats();
 }, 10000);
+setInterval(() => {
+  if (currentPage === "events") refreshEvents();
+  if (currentPage === "recording") refreshRecordings();
+  if (currentPage === "settings") refreshSettings();
+}, 15000);
 
-if (window.RAILWAY_DESKTOP !== true && "serviceWorker" in navigator) {
+if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/static/sw.js").catch(() => {});
 }

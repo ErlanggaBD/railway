@@ -187,10 +187,11 @@ button { cursor: pointer; }
 .filter-card { margin-bottom: 16px; }
 .filter-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
 .filter-row label { display: grid; gap: 5px; color: var(--muted); font-size: 11px; }
-select, input[type="date"], input[type="number"] {
+select, input[type="date"], input[type="number"], input[type="text"] {
   background: #08192b; color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px 10px; font-size: 12px;
 }
+[hidden] { display: none !important; }
 .kpi-grid { display: grid; grid-template-columns: repeat(7, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .kpi { background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .kpi .l { color: var(--muted); font-size: 10px; }
@@ -219,9 +220,19 @@ td img { width: 48px; height: 36px; object-fit: cover; border-radius: 5px; verti
 /* Zone configuration */
 .zone-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(290px, 1fr); gap: 16px; }
 .preview-meta { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; }
+.source-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.source-controls select { max-width: 260px; }
+.source-controls input[type="text"] { min-width: 300px; flex: 1 1 300px; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .tab, .seg { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 7px 12px; font-size: 11px; }
 .tab.active, .seg.active { background: rgba(47,128,237,.2); color: #fff; border-color: var(--blue); }
+.hardware-tabs { margin-bottom: 14px; }
+.hw-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; align-items: end; }
+.hw-panel[hidden] { display: none; }
+.hw-panel label { color: var(--muted); font-size: 11px; display: grid; gap: 5px; }
+.hw-panel .check-row { display: flex; align-items: center; gap: 8px; }
+.hw-panel .info-grid { grid-column: 1 / -1; }
+.hw-panel button { justify-self: start; }
 .zone-canvas-wrap { position: relative; aspect-ratio: 16 / 9; background: #020814; border-radius: 10px; overflow: hidden; }
 .zone-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .zone-hint { color: var(--muted); font-size: 11px; margin-top: 10px; }
@@ -250,8 +261,28 @@ td img { width: 48px; height: 36px; object-fit: cover; border-radius: 5px; verti
   transition: opacity .2s, transform .2s; pointer-events: none;
 }
 #toast.show { opacity: 1; transform: translateY(0); }
-.placeholder { text-align: center; padding: 60px 20px; }
-.placeholder p { color: var(--muted); }
+/* Event history, recording, health, settings */
+.muted { color: var(--muted); font-size: 11px; }
+.hint { color: var(--muted); font-size: 11px; margin: 0 0 10px; }
+.section-stack { display: grid; gap: 16px; }
+.rec-summary { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--muted); font-size: 11px; }
+.file-list { display: grid; gap: 8px; }
+.file-row {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+  background: rgba(255,255,255,.025);
+}
+.file-row .name { font-size: 12px; font-weight: 600; word-break: break-all; }
+.file-row .meta { color: var(--muted); font-size: 10px; margin-top: 4px; }
+.file-row .aksi { margin-left: auto; display: flex; gap: 8px; white-space: nowrap; }
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.health-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.health-item .label { color: var(--muted); font-size: 10px; }
+.health-item .value { font-size: 13px; font-weight: 700; margin-top: 4px; word-break: break-all; }
+.info-grid { display: grid; gap: 7px; font-size: 11px; }
+.info-grid > div { display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed var(--border); padding-bottom: 6px; }
+.info-grid > div span:first-child { color: var(--muted); white-space: nowrap; }
+.info-grid > div span:last-child { text-align: right; word-break: break-all; }
 
 @media (max-width: 1100px) {
   .monitor-grid, .zone-grid, .chart-grid { grid-template-columns: 1fr; }

@@ -20,6 +20,7 @@ ensure_dirs()
 ROOT = DATA_DIR if FROZEN else Path(__file__).resolve().parent.parent
 ZONES_FILE = ROOT / "zones.json"
 ZONE_HISTORY_FILE = ROOT / "zone_history.json"
+SOURCE_FILE = ROOT / "camera_source.json"
 DB_FILE = ROOT / "railway.db"
 EVENT_DIR = ROOT / "events"
 REC_DIR = ROOT / "recordings"
@@ -28,11 +29,12 @@ TEMPLATE_DIR = resource("app", "ui", "templates")
 DESKTOP = FROZEN or os.getenv("RAILWAY_DESKTOP") == "1"
 
 DEFAULT_SOURCE = "videos/uji_perlintasan.webm"
-SOURCE = os.getenv("SOURCE", DEFAULT_SOURCE)
 
 
 def _resolusi_sumber(nilai: str) -> str:
-    """Kembalikan path absolut untuk video lokal; indeks/RTSP apa adanya."""
+    """Kembalikan path absolut untuk video lokal; indeks/URL apa adanya."""
+    if not nilai:
+        return ""
     if nilai.isdigit() or "://" in nilai:
         return nilai
     lokal = Path(nilai)
@@ -42,19 +44,57 @@ def _resolusi_sumber(nilai: str) -> str:
     return str(calon.resolve()) if calon.exists() else ""
 
 
-SOURCE = _resolusi_sumber(SOURCE)
+SOURCE = _resolusi_sumber(os.getenv("SOURCE", DEFAULT_SOURCE))
 SOURCE_AVAILABLE = bool(SOURCE)
 CAMERA_ID = os.getenv("CAMERA_ID", "CAM_PRAMUKA")
 LOCATION_ID = os.getenv("LOCATION_ID", "LC-001")
 LOCATION_NAME = os.getenv("LOCATION_NAME", "Perlintasan Jl. Stasiun")
 MODEL_PATH = os.getenv("YOLO_MODEL", "yolov8n.pt")
 if not Path(MODEL_PATH).exists() and not Path(MODEL_PATH).is_absolute():
-    calon = resource(MODEL_PATH)
-    if calon.exists():
-        MODEL_PATH = str(calon)
+    calon_model = resource(MODEL_PATH)
+    if calon_model.exists():
+        MODEL_PATH = str(calon_model)
 DETECTION_ENABLED = os.getenv("DETECTION_ENABLED", "1") != "0" and SOURCE_AVAILABLE
 STREAM_WIDTH = int(os.getenv("STREAM_WIDTH", "960"))
 SOURCE_FPS_FALLBACK = 25.0
+
+
+def load_source_info() -> dict[str, str]:
+    """Baca sumber terakhir yang dipilih dari UI. Fallback ke env/default."""
+    info = {"source": SOURCE, "label": "", "updated_at": ""}
+    if not SOURCE_FILE.exists():
+        return info
+    try:
+        data = json.loads(SOURCE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return info
+    if not isinstance(data, dict):
+        return info
+    # File ada = keputusan UI. Source kosong memang berarti "tidak ada kamera".
+    if "source" in data:
+        info["source"] = str(data.get("source") or "").strip()
+        info["label"] = str(data.get("label") or "")
+        info["updated_at"] = str(data.get("updated_at") or "")
+    info["source"] = _resolusi_sumber(info["source"])
+    return info
+
+
+def load_source() -> str:
+    """Path video, index kamera, atau URL stream yang aktif."""
+    return load_source_info()["source"]
+
+
+def save_source(source: str, label: str = "") -> None:
+    """Simpan sumber yang dipilih supaya tetap aktif setelah restart."""
+    isi = {
+        "source": str(source).strip(),
+        "label": str(label),
+        "updated_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    SOURCE_FILE.write_text(
+        json.dumps(isi, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
 
 # Kelas aktif. Pejalan kaki disiapkan di struktur data, tapi belum diaktifkan.
 CLASSES: dict[int, str] = {

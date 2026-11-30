@@ -33,5 +33,5 @@ if ! command -v appimagetool >/dev/null 2>&1; then
   echo "appimagetool belum terpasang. Unduh dari https://appimage.org/ lalu tambahkan ke PATH."
   exit 1
 fi
-appimagetool "$APPDIR" dist/RailwayCrossingAI-v1.4.0.AppImage
-echo "Selesai: dist/RailwayCrossingAI-v1.4.0.AppImage"
+appimagetool "$APPDIR" dist/RailwayCrossingAI-v1.4.4.AppImage
+echo "Selesai: dist/RailwayCrossingAI-v1.4.4.AppImage"

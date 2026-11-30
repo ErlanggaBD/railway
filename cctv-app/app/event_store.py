@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import sqlite3
 import threading
 from collections import Counter, defaultdict, deque
@@ -58,6 +59,29 @@ class EventStore:
             )
             self.conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_events_waktu ON events(waktu)"
+            )
+            self.conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS hardware_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    waktu TEXT NOT NULL,
+                    sumber TEXT NOT NULL DEFAULT 'hardware',
+                    tipe TEXT NOT NULL,
+                    level TEXT NOT NULL DEFAULT 'info',
+                    pesan TEXT NOT NULL DEFAULT '',
+                    detail TEXT NOT NULL DEFAULT '',
+                    mode TEXT NOT NULL DEFAULT '',
+                    fail_mode TEXT NOT NULL DEFAULT '',
+                    port TEXT NOT NULL DEFAULT '',
+                    created_at TEXT
+                )
+                """
+            )
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_hw_waktu ON hardware_events(waktu)"
+            )
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_hw_tipe ON hardware_events(tipe)"
             )
             self.conn.commit()
 
@@ -125,10 +149,177 @@ class EventStore:
         rows = self._rows()
         return rows[:limit]
 
-    def get_events(self, limit: int = 200, zona: str | None = None) -> list[dict[str, Any]]:
+    def get_events(
+        self,
+        limit: int = 200,
+        zona: str | None = None,
+        jenis: str | None = None,
+        periode: str = "semua",
+        tanggal: str | None = None,
+    ) -> list[dict[str, Any]]:
+        syarat: list[str] = []
+        params: list[Any] = []
         if zona:
-            return self._rows("zona = ?", (zona.upper(),))[:limit]
-        return self._rows()[:limit]
+            syarat.append("zona = ?")
+            params.append(zona.upper())
+        if jenis:
+            syarat.append("jenis = ?")
+            params.append(jenis)
+        where = " AND ".join(syarat)
+        rows = self._rows(where, tuple(params)) if syarat else self._rows()
+        if periode != "semua" or tanggal:
+            awal, akhir, _, _ = self._window(
+                "hari_ini" if periode == "semua" else periode, tanggal
+            )
+            rows = self._dalam(rows, awal, akhir)
+        return rows[:limit]
+
+    # ------------------------------------------------------------------
+    # Event hardware: tabel terpisah, tidak masuk statistik kendaraan.
+    # ------------------------------------------------------------------
+    def insert_hardware_event(self, payload: dict[str, Any]) -> int:
+        """Simpan event ESP32/LoRa/MP3/alarm ke hardware_events."""
+        detail = payload.get("detail", "")
+        if not isinstance(detail, str):
+            detail = json.dumps(detail, ensure_ascii=False, default=str)
+        with self.lock:
+            cursor = self.conn.execute(
+                """
+                INSERT INTO hardware_events
+                (waktu, sumber, tipe, level, pesan, detail, mode, fail_mode,
+                 port, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(payload.get("waktu") or self._now()),
+                    str(payload.get("sumber") or "hardware"),
+                    str(payload.get("type") or payload.get("tipe") or "info"),
+                    str(payload.get("level") or "info"),
+                    str(payload.get("message") or payload.get("pesan") or ""),
+                    detail,
+                    str(payload.get("mode") or ""),
+                    str(payload.get("fail_mode") or ""),
+                    str(payload.get("port") or ""),
+                    self._now(),
+                ),
+            )
+            self.conn.commit()
+            return int(cursor.lastrowid)
+
+    def _hardware_rows(
+        self, where: str = "", params: tuple = ()
+    ) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM hardware_events"
+        if where:
+            sql += f" WHERE {where}"
+        sql += " ORDER BY waktu DESC, id DESC"
+        with self.lock:
+            return [dict(row) for row in self.conn.execute(sql, params).fetchall()]
+
+    @staticmethod
+    def _normalisasi_hardware(row: dict[str, Any]) -> dict[str, Any]:
+        hasil = dict(row)
+        hasil.update(
+            {
+                "sumber": "hardware",
+                "kunci": f"h-{row['id']}",
+                "zona": "",
+                "jenis": row.get("tipe", ""),
+                "durasi_detik": 0.0,
+                "status_palang": "",
+                "tracking_id": None,
+                "crop_path": "",
+                "clip_path": "",
+                "violation_no": None,
+                "confidence": 0.0,
+            }
+        )
+        return hasil
+
+    def _dalam_periode(
+        self, rows: list[dict[str, Any]], periode: str, tanggal: str | None
+    ) -> list[dict[str, Any]]:
+        if periode == "semua" and not tanggal:
+            return rows
+        awal, akhir, _, _ = self._window(
+            "hari_ini" if periode == "semua" else periode, tanggal
+        )
+        return self._dalam(rows, awal, akhir)
+
+    def get_hardware_events(
+        self,
+        limit: int = 50,
+        periode: str = "semua",
+        tanggal: str | None = None,
+        tipe: str | None = None,
+        sumber: str | None = None,
+    ) -> list[dict[str, Any]]:
+        syarat: list[str] = []
+        params: list[Any] = []
+        if tipe:
+            syarat.append("tipe = ?")
+            params.append(tipe.upper())
+        if sumber and sumber.lower() == "kendaraan":
+            return []
+        where = " AND ".join(syarat)
+        rows = (
+            self._hardware_rows(where, tuple(params))
+            if syarat
+            else self._hardware_rows()
+        )
+        rows = self._dalam_periode(rows, periode, tanggal)
+        return [self._normalisasi_hardware(row) for row in rows[:limit]]
+
+    def get_all_events(
+        self,
+        limit: int = 50,
+        zona: str | None = None,
+        jenis: str | None = None,
+        periode: str = "semua",
+        tanggal: str | None = None,
+        sumber: str | None = None,
+        tipe: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Gabungkan event kendaraan dan hardware untuk Event History."""
+        pilihan = (sumber or "semua").lower()
+        hasil: list[dict[str, Any]] = []
+
+        if pilihan in {"semua", "", "kendaraan"}:
+            kendaraan = self.get_events(
+                limit=limit * 2,
+                zona=zona,
+                jenis=jenis,
+                periode=periode,
+                tanggal=tanggal,
+            )
+            for row in kendaraan:
+                item = dict(row)
+                item.update(
+                    {
+                        "sumber": "kendaraan",
+                        "kunci": f"k-{row['id']}",
+                        "tipe": "",
+                        "level": "",
+                        "pesan": "",
+                        "detail": "",
+                    }
+                )
+                hasil.append(item)
+
+        if pilihan in {"semua", "", "hardware"} and not zona:
+            hardware = self.get_hardware_events(
+                limit=limit * 2,
+                periode=periode,
+                tanggal=tanggal,
+                tipe=tipe,
+                sumber=pilihan,
+            )
+            if jenis:
+                hardware = [row for row in hardware if row["jenis"] == jenis]
+            hasil.extend(hardware)
+
+        hasil.sort(key=lambda row: (row.get("waktu", ""), row.get("kunci", "")), reverse=True)
+        return hasil[:limit]
 
     def count_violations(self) -> int:
         rows = self._rows()

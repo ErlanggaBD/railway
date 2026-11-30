@@ -1,4 +1,4 @@
-const CACHE = "railway-ai-v1.4.0";
+const CACHE = "railway-ai-v1.4.4";
 const STATIC = [
   "/",
   "/static/styles.css",
@@ -26,18 +26,16 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname === "/video_feed" || url.pathname.startsWith("/api/")) {
     return;
   }
-  const jaringan = fetch(event.request)
-    .then((respon) => {
-      if (respon.ok && url.origin === location.origin) {
-        const salinan = respon.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, salinan));
-      }
-      return respon;
-    });
-
-  if (event.request.mode === "navigate") {
-    event.respondWith(jaringan.catch(() => caches.match(event.request)));
-    return;
-  }
-  event.respondWith(caches.match(event.request).then((cached) => cached || jaringan));
+  // Network-first: file UI baru langsung dipakai, cache hanya cadangan offline.
+  event.respondWith(
+    fetch(event.request)
+      .then((respon) => {
+        if (respon.ok && url.origin === location.origin && event.request.method === "GET") {
+          const salinan = respon.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, salinan));
+        }
+        return respon;
+      })
+      .catch(() => caches.match(event.request))
+  );
 });
