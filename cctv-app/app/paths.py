@@ -14,8 +14,15 @@ APP_NAME = "RailwayCrossingAI"
 DATA_FOLDER = "railway-crossing-ai"
 
 
+# Electron menetapkan env ini saat aplikasi berjalan dari runtime portabel.
+# Nilainya adalah folder backend yang dibundel bersama installer.
+PORTABLE_BUNDLE = os.environ.get("RAILWAY_BUNDLE_DIR", "").strip()
+
+
 def is_frozen() -> bool:
-    """True bila berjalan dari hasil PyInstaller."""
+    """True bila berjalan dari PyInstaller atau runtime portabel Electron."""
+    if PORTABLE_BUNDLE:
+        return True
     return bool(getattr(sys, "frozen", False)) or bool(
         getattr(sys, "_MEIPASS", None)
     )
@@ -23,6 +30,8 @@ def is_frozen() -> bool:
 
 def bundle_dir() -> Path:
     """Folder resource read-only."""
+    if PORTABLE_BUNDLE:
+        return Path(PORTABLE_BUNDLE)
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         return Path(meipass)

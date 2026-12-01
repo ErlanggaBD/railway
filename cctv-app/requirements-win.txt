@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Wheel Windows dari PyPI sudah build CPU. Versi +cpu tidak tersedia untuk
+# win_amd64, jadi pin tanpa sufiks khusus build Windows.
+torch==2.6.0
+torchvision==0.21.0

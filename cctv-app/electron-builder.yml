@@ -1,0 +1,85 @@
+# Konfigurasi paket desktop Railway Crossing AI.
+#
+# Build dari Linux:
+#   npm run dist:linux   -> AppImage dan .deb
+#   npm run dist:win     -> installer NSIS
+#
+# Runtime Python tidak diambil dari sistem. Folder runtime/ berisi CPython
+# portabel hasil desktop/build_runtime_*.sh, backend/ berisi kode aplikasi.
+appId: id.railway.cctv
+productName: Railway Crossing AI
+copyright: Copyright 2026 Prabu Teknologi
+
+directories:
+  output: release
+  buildResources: desktop-assets
+
+files:
+  - electron/**/*
+  - desktop-assets/icon.png
+  - package.json
+
+extraResources:
+  - from: runtime
+    to: runtime
+  - from: .
+    to: backend
+    filter:
+      - app/**/*
+      - desktop_main.py
+      - yolov8n.pt
+      - bytetrack.yaml
+      - zones.json
+      - zone_history.json
+      - settings.json
+      - camera_source.json
+      - videos/uji_perlintasan.webm
+
+asar: true
+compression: normal
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: desktop-assets/icon.ico
+  artifactName: RailwayCrossingAI-Setup-${version}.${ext}
+
+nsis:
+  oneClick: true
+  perMachine: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Railway Crossing AI
+  uninstallDisplayName: Railway Crossing AI
+  deleteAppDataOnUninstall: false
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: desktop-assets/icon.png
+  category: Utility
+  executableName: railway-crossing-ai
+  syncDesktopName: true
+  synopsis: Deteksi kendaraan di perlintasan kereta api
+  description: Railway Crossing AI System untuk monitoring CCTV perlintasan kereta api.
+  artifactName: RailwayCrossingAI-${version}-${arch}.${ext}
+
+deb:
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0

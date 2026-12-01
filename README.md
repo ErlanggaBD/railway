@@ -1755,6 +1755,89 @@ Ide yang bisa dikerjakan bila disetujui:
 
 ---
 
+## 22. Aplikasi desktop (Linux dan Windows)
+
+Versi 1.4.4 hadir dua jalur desktop. Semua artefak disimpan di folder
+`railway-app/` di komputer pengembang, dan juga dipublikasikan sebagai output
+build.
+
+### 22.1 Windows 10 / 11 64-bit — installer satu file
+
+File yang didistribusikan:
+
+```text
+RailwayCrossingAI-Setup-1.4.4.exe
+```
+
+Cara pakai:
+
+1. Unduh `RailwayCrossingAI-Setup-1.4.4.exe`.
+2. Klik dua kali atau kanan pilih `Run as administrator` (Windows akan minta
+   konfirmasi, karena shortcut perlu membuat menu start; tanpa admin tetap bisa
+   jalankan).
+3. Ikuti wizard. Instalasi per-user, tanpa butuh Python, pip, atau Node.
+4. Selesai, shortcut `Railway Crossing AI` muncul di Start Menu.
+5. Buka aplikasi, tunggu splash screen hilang, lalu buka `http://localhost:8000`.
+
+Catatan:
+
+- Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit. Tidak ada versi
+  32-bit karena torch tidak punya wheel 32-bit.
+- Visual C++ 2015-2022 Redistributable sudah dibundel, operator tidak perlu
+  install manual.
+- Data (database, zona, log) disimpan di `%APPDATA%\RailwayCrossingAI`.
+- Antivirus kadang memindai file runtime saat pertama kali. Ini normal, bukan
+  kegagalan instalasi.
+
+### 22.2 Linux — AppImage dan .deb
+
+File yang didistribusikan:
+
+```text
+RailwayCrossingAI-1.4.4-x86_64.AppImage
+railway-crossing-ai_1.4.4_amd64.deb
+```
+
+Cara pakai:
+
+**Ubuntu / Debian (AppImage):**
+
+```bash
+chmod +x RailwayCrossingAI-1.4.4-x86_64.AppImage
+./RailwayCrossingAI-1.4.4-x86_64.AppImage
+```
+
+AppImage butuh FUSE. Pada Ubuntu 22.04 ke atas sering butuh:
+
+```bash
+sudo apt install -y libfuse2
+```
+
+**Ubuntu / Debian (deb):**
+
+```bash
+sudo dpkg -i railway-crossing-ai_1.4.4_amd64.deb
+railway-crossing-ai
+```
+
+**Arch / Fedora / klik AppImage.**
+
+Catatan:
+
+- Data disimpan di `~/.local/share/railway-crossing-ai`.
+- Hardware serial Arduino butuh grup `dialout`.
+- AppImage butuh user namespace yang bisa dibuka. Jika sandbox Chromium gagal,
+  pakai varian `--no-sandbox` atau build dari source dengan flag yang sama.
+
+### 22.3 Kenapa aplikasi desktop tetap sama perilakunya
+
+Desktop app adalah Electron shell + Python portabel. Backend, deteksi, zona,
+database, dan logika serial tetap dijalankan kode yang sama. Jadi `zones.json`,
+event, rekaman, dan `settings.json` yang sudah dipakai versi web juga dipakai
+versi desktop.
+
+---
+
 Catatan terakhir: dokumen ini dibuat berdasarkan seluruh diskusi proyek, termasuk
 pertanyaan senior mengenai klasifikasi kendaraan, confidence, kecepatan, dan
 pengertian YOLO. Simpan konfigurasi kamera di `zones.json`, konfigurasi preset

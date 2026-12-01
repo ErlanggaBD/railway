@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <title>Railway Crossing AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; background: linear-gradient(160deg, #071a2e, #05101d);
+      color: #dce8ff; font-family: "Segoe UI", Ubuntu, sans-serif;
+      border: 1px solid #1d3550; border-radius: 14px; overflow: hidden;
+      -webkit-app-region: drag;
+    }
+    .ring {
+      width: 54px; height: 54px; border-radius: 50%;
+      border: 3px solid rgba(47, 128, 237, .25);
+      border-top-color: #2f80ed; animation: spin .9s linear infinite;
+    }
+    .title { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+    .sub { font-size: 12px; color: #7f9bc0; text-align: center; line-height: 1.5; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="ring"></div>
+  <div class="title">Railway Crossing AI</div>
+  <div class="sub">Menyiapkan mesin deteksi...<br>Start pertama bisa 10&ndash;30 detik.</div>
+</body>
+</html>

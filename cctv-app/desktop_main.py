@@ -34,7 +34,7 @@ def _port_bebas() -> int:
         return int(soket.getsockname()[1])
 
 
-def _tunggu_siap(port: int, batas: float = 20.0) -> bool:
+def _tunggu_siap(port: int, batas: float = 180.0) -> bool:
     url = f"http://127.0.0.1:{port}/api/health"
     akhir = time.monotonic() + batas
     while time.monotonic() < akhir:
@@ -77,7 +77,9 @@ def main() -> None:
         "--no-window", action="store_true", help="jalankan server tanpa jendela"
     )
     parser.add_argument("--port", type=int, default=0, help="port loopback, 0 = otomatis")
-    args = parser.parse_args([] if FROZEN else None)
+    # Hanya PyInstaller yang mengabaikan argumen. Runtime portabel Electron
+    # tetap butuh --no-window dan --port dari proses induk.
+    args = parser.parse_args([] if getattr(sys, "frozen", False) else None)
 
     import uvicorn
 

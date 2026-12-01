@@ -34,3 +34,14 @@ report/*
 !report/demo/
 report/demo/*
 !report/demo/jalankan_demo.py
+
+# Desktop app: Node, runtime portabel, dan hasil build
+cctv-app/node_modules/
+cctv-app/runtime/
+cctv-app/runtime-linux/
+cctv-app/runtime-win/
+cctv-app/wheelhouse-win/
+cctv-app/release/
+cctv-app/dist/
+cctv-app/build/
+railway-app/

@@ -1,0 +1,24 @@
+{
+  "name": "railway-crossing-ai",
+  "version": "1.4.4",
+  "description": "Railway Crossing AI System",
+  "author": {
+    "name": "Prabu Teknologi",
+    "email": "admin@prabu-teknologi.id"
+  },
+  "homepage": "https://github.com/ErlanggaBD/railway",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux --win --x64",
+    "dist:linux": "electron-builder --linux --x64",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^36.9.5",
+    "electron-builder": "^26.0.12"
+  },
+  "desktopName": "railway-crossing-ai.desktop"
+}
