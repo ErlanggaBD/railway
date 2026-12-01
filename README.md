@@ -188,31 +188,231 @@ cctv-railway/
 
 ## 5. Instalasi
 
-Lingkungan yang dipakai saat pengembangan:
+Panduan ini berlaku untuk Linux dan Windows 64-bit. Pilih satu jalur sesuai
+sistem operasi, lalu ikuti berurutan. Semua perintah dijalankan dari terminal
+dengan folder proyek sebagai direktori kerja.
 
-| Komponen | Versi |
-|---|---|
-| Python | 3.13.5 |
-| OpenCV | 5.0.0 |
-| Ultralytics | 8.4.215 |
-| PyTorch | 2.15.0+cu132 (tetap berjalan di CPU) |
-| NumPy | 2.5.5 |
-| yt-dlp | 2026.10.26 |
-| imageio-ffmpeg | menyediakan binary ffmpeg statis |
-| PyYAML | 6.0.3, dipakai Ultralytics membaca `rail_seg.yaml` |
-| lap | 0.5.14, kebutuhan tracker ByteTrack |
+### 5.1 Prasyarat
 
-Virtualenv sudah ada di folder proyek. Cara pasang ulang dari awal:
+| Kebutuhan | Linux | Windows |
+|---|---|---|
+| Python | 3.11 sampai 3.13, disarankan 3.12 | installer resmi python.org, 64-bit, disarankan 3.12 |
+| Git | `git` dari paket distro | Git for Windows |
+| RAM | minimal 4 GB, disarankan 8 GB | sama |
+| Ruang disk | sekitar 3 GB untuk venv, model, dan video | sama |
+| GPU | tidak perlu, deteksi berjalan di CPU | tidak perlu |
+| Internet | untuk instalasi dependensi pertama kali | sama |
+
+Jangan memakai Python dari Microsoft Store. Path dan venv-nya sering membingungkan.
+Pakai installer resmi dari https://www.python.org/downloads/windows/.
+
+### 5.2 Linux (Ubuntu, Debian, Fedora, Arch)
+
+**1. Paket sistem**
+
+Ubuntu / Debian:
 
 ```bash
-cd $HOME/Documents/DEV/cctv-railway
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install -r requirements.txt
+sudo apt update
+sudo apt install -y git python3 python3-venv python3-pip libgl1 libglib2.0-0
 ```
 
-Isi `requirements.txt`:
+Fedora:
+
+```bash
+sudo dnf install -y git python3 python3-pip mesa-libGL glib2
+```
+
+Arch:
+
+```bash
+sudo pacman -S --needed git python python-pip
+```
+
+`libgl1` atau `mesa-libGL` dibutuhkan OpenCV. Tanpa paket itu muncul error
+`libGL.so.1: cannot open shared object file`.
+
+**2. Clone repositori**
+
+```bash
+git clone https://github.com/ErlanggaBD/railway.git
+cd railway
+```
+
+**3. Buat virtualenv dan pasang dependensi**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
+```
+
+Aktivasi hanya berlaku di terminal yang sedang dipakai. Setiap membuka terminal
+baru, jalankan `source .venv/bin/activate` lagi.
+
+Instalasi pertama mengunduh PyTorch dan OpenCV, jadi butuh waktu beberapa menit
+dan koneksi internet stabil.
+
+**4. Salin model dan video uji**
+
+Berkas besar tidak ikut Git. Salin dari folder `cctv-app/`:
+
+```bash
+cp cctv-app/yolov8n.pt .
+mkdir -p videos
+cp cctv-app/videos/uji_perlintasan.webm videos/
+```
+
+**5. Cek instalasi**
+
+```bash
+python -c "import cv2, ultralytics, fastapi, serial; print('OK', cv2.__version__)"
+```
+
+Hasil yang benar misalnya `OK 4.12.0`. Kalau muncul `ModuleNotFoundError`,
+virtualenv belum aktif.
+
+### 5.3 Windows 10 / 11 64-bit
+
+**1. Pasang Python**
+
+Unduh installer Python 3.12 x64 dari python.org. Saat instalasi centang
+**Add python.exe to PATH** dan **pip**. Setelah selesai, tutup terminal lalu buka
+terminal baru supaya PATH terbaca.
+
+Cek:
+
+```powershell
+py -3.12 --version
+```
+
+**2. Pasang Git for Windows**
+
+Unduh dari https://git-scm.com/download/win. PowerShell bawaan Windows sudah cukup.
+Git Bash opsional.
+
+**3. Clone repositori**
+
+PowerShell:
+
+```powershell
+cd $HOME\Documents
+git clone https://github.com/ErlanggaBD/railway.git
+cd railway
+```
+
+**4. Buat virtualenv**
+
+PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+Kalau muncul pesan `running scripts is disabled on this system`:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+CMD:
+
+```bat
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+```
+
+**5. Pasang dependensi**
+
+```powershell
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements.txt
+```
+
+PyTorch dari PyPI untuk Windows adalah build CPU, jadi tidak perlu CUDA. Unduhan
+awal sekitar 300 sampai 500 MB. Jangan memakai index `+cu` kecuali komputer punya
+GPU NVIDIA dan memang ingin CUDA.
+
+**6. Salin model dan video uji**
+
+PowerShell:
+
+```powershell
+Copy-Item cctv-app\yolov8n.pt .
+New-Item -ItemType Directory -Force videos | Out-Null
+Copy-Item cctv-app\videos\uji_perlintasan.webm videos\
+```
+
+CMD:
+
+```bat
+copy cctv-app\yolov8n.pt .
+if not exist videos mkdir videos
+copy cctv-app\videos\uji_perlintasan.webm videos\
+```
+
+**7. Cek instalasi**
+
+```powershell
+python -c "import cv2, ultralytics, fastapi, serial; print('OK', cv2.__version__)"
+```
+
+Jangan menyalin folder `.venv` dari Linux ke Windows atau sebaliknya. Virtualenv
+tidak portabel antar sistem operasi. Buat baru di setiap komputer.
+
+### 5.4 Berkas besar yang tidak ikut Git
+
+`.gitignore` mengabaikan `*.pt`, `videos/`, `zones.json`, `camera_source.json`,
+dan file database. Clone baru karena itu tidak berisi model dan video di root.
+Salinan yang ikut repositori ada di folder `cctv-app/`.
+
+Wajib disalin:
+
+| Dari | Ke | Fungsi |
+|---|---|---|
+| `cctv-app/yolov8n.pt` | `yolov8n.pt` | bobot YOLO untuk deteksi |
+| `cctv-app/videos/uji_perlintasan.webm` | `videos/uji_perlintasan.webm` | video uji bawaan |
+
+Opsional:
+
+- `videos/yt_RDVK6hu3zsU.mp4` dan tiga video YouTube lain tidak ada di repo.
+  Taruh manual bila punya. Tanpa file itu, jalankan dengan
+  `SOURCE=videos/uji_perlintasan.webm` atau isi kolom **Tembak IP**.
+- `zones.json` belum ada pada clone baru. Aplikasi memakai satu zona kuning dan
+  satu zona merah bawaan di memori. File baru ditulis setelah Anda menekan
+  **Terapkan & Simpan** di halaman Zone Configuration. Salin file milik Anda bila
+  ingin memakai zona hasil kalibrasi.
+- `rail_seg.pt` hanya dibutuhkan untuk `--auto-zones`. Aplikasi web tidak
+  memerlukannya.
+
+### 5.5 Konfigurasi hardware
+
+`settings.json` di repo memakai `hardware.mode: "nyata"` dan
+`serial.port: "/dev/ttyUSB0"`. Nilai itu untuk mesin pengembangan Linux dengan
+Arduino terpasang.
+
+Di komputer baru tanpa Arduino, aplikasi tetap berjalan tetapi status hardware
+menjadi **Terputus**. Ubah lewat halaman **System Settings**:
+
+- Pilih mode **Simulasi** bila tidak memakai Arduino.
+- Pilih **COMx** bila memakai Arduino di Windows.
+- Pilih **/dev/ttyUSB0** atau **/dev/ttyACM0** bila memakai Arduino di Linux.
+
+Akses port serial Linux butuh grup `dialout`:
+
+```bash
+sudo usermod -aG dialout $USER
+```
+
+Logout lalu login lagi setelah menjalankan perintah itu.
+
+Di Windows, Arduino clone biasanya memakai chip CH340 atau CP2102. Kalau COM port
+tidak muncul di Device Manager, pasang driver chip tersebut lebih dulu.
+
+### 5.6 Isi requirements.txt
 
 ```text
 opencv-python>=4.9
@@ -227,13 +427,17 @@ yt-dlp>=2025.1.1
 imageio-ffmpeg>=0.6.0
 pyyaml>=6.0
 lap>=0.5.12
+pyserial>=3.5
 ```
 
 Catatan:
 
-- `yolov8n.pt` sudah ada di folder. Bila hilang, Ultralytics mengunduhnya otomatis.
-- Sistem ini tidak punya GPU yang terpakai; `torch.cuda.is_available()` bernilai `False`.
-- `ffmpeg` sistem tidak terpasang, tetapi binary dari `imageio-ffmpeg` tersedia untuk konversi video.
+- `yolov8n.pt` disalin dari `cctv-app/`. Bila hilang, Ultralytics mencoba
+  mengunduhnya otomatis, tetapi itu butuh internet.
+- Deteksi memakai CPU. `torch.cuda.is_available()` tidak harus `True`.
+- `ffmpeg` sistem tidak wajib. Binary dari `imageio-ffmpeg` cukup untuk konversi
+  video dan unduhan `yt-dlp`.
+- `pyserial` dipakai untuk komunikasi Arduino di `/dev/ttyUSB0` atau `COMx`.
 
 ---
 
@@ -241,7 +445,10 @@ Catatan:
 
 ### 6.1 Empat video dari senior
 
-Keempat video sudah diunduh lengkap ke folder `videos/`.
+Keempat video ada di folder `videos/` pada mesin pengembangan, tetapi tidak ikut
+Git karena `.gitignore` mengabaikan seluruh folder `videos/`. Clone baru harus
+menyalin video uji dari `cctv-app/videos/` (lihat bagian 5.4) atau menaruh file
+video sendiri di `videos/`.
 
 | # | File | Judul / isi | Durasi | Resolusi | Preset |
 |---|---|---|---|---|---|
@@ -289,7 +496,11 @@ PY
 - Sumber: Wikimedia Commons, lisensi public domain
 - Resolusi 1280 x 720, 25 fps, sekitar 55 detik
 
-Atribusi lengkap ada di `videos/SOURCE.md`.
+Pada clone baru, file ini belum ada di `videos/`. Salin dari
+`cctv-app/videos/uji_perlintasan.webm` seperti pada bagian 5.4.
+
+Lisensi: public domain, sumber Wikimedia Commons. File atribusi asli
+`videos/SOURCE.md` tidak ikut Git karena seluruh folder `videos/` diabaikan.
 
 ### 6.3 Catatan sumber video
 
@@ -301,12 +512,8 @@ Atribusi lengkap ada di `videos/SOURCE.md`.
 
 ## 7. Cara menjalankan
 
-Masuk ke folder dan aktifkan virtualenv sekali:
-
-```bash
-cd $HOME/Documents/DEV/cctv-railway
-source .venv/bin/activate
-```
+Jalankan dari folder proyek dengan virtualenv aktif. Perintah berbeda antara
+Linux, PowerShell, dan CMD.
 
 ### 7.0 Aplikasi web (versi 1.4.4)
 
@@ -315,18 +522,65 @@ tanpa CDN. Tujuh halaman navbar berisi data nyata: Monitoring, Event History,
 Video Recording, Statistics, Zone Configuration, System Settings, dan Device
 Health. Tidak ada halaman placeholder.
 
-```bash
-# mode nyata: baca SOURCE dari app/config.py (bisa ditimpa lewat env)
-python main.py
+**Linux**
 
-# mode simulasi tanpa kamera dan YOLO
+```bash
+source .venv/bin/activate
+
+# video uji yang sudah disalin pada langkah 5.2
+SOURCE=videos/uji_perlintasan.webm python main.py
+
+# tanpa kamera dan YOLO
 DETECTION_ENABLED=0 python main.py
 
-# ganti sumber video tanpa menyunting kode
-SOURCE=videos/uji_perlintasan.webm python main.py
+# sumber lain, misalnya RTSP
+SOURCE="rtsp://user:pass@192.168.1.10:554/Streaming/Channels/101" python main.py
 ```
 
-Buka `http://localhost:8000`. Variabel lingkungan yang dipakai:
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+
+# video uji
+$env:SOURCE = "videos/uji_perlintasan.webm"
+python main.py
+
+# tanpa kamera dan YOLO
+$env:DETECTION_ENABLED = "0"
+python main.py
+```
+
+**Windows CMD**
+
+```bat
+.venv\Scripts\activate.bat
+
+set SOURCE=videos/uji_perlintasan.webm
+python main.py
+
+set DETECTION_ENABLED=0
+python main.py
+```
+
+Variabel lingkungan hanya berlaku di terminal yang sedang terbuka. Untuk kembali
+ke nilai default, tutup terminal atau jalankan:
+
+```powershell
+Remove-Item Env:SOURCE
+Remove-Item Env:DETECTION_ENABLED
+```
+
+```bat
+set SOURCE=
+set DETECTION_ENABLED=
+```
+
+Windows akan menampilkan permintaan izin firewall saat pertama kali. Pilih
+**Allow access** untuk jaringan privat. Aplikasi hanya perlu diakses dari
+komputer itu sendiri lewat `http://localhost:8000`.
+
+Variabel lingkungan yang dipakai:
 
 | Variabel | Default | Fungsi |
 |---|---|---|
@@ -367,10 +621,15 @@ menimpa rekap lama.
 
 ### 7.1 Sumber kamera manual
 
-Saat aplikasi pertama dijalankan, Monitoring sengaja kosong. Tidak ada video
-default yang otomatis diputar. Ketik alamat kamera di kolom **Tembak IP** pada
-halaman Monitoring atau Zone Configuration, lalu klik **Tembak IP** atau tekan
-`Enter`. Kedua kolom memakai sumber yang sama.
+Pada clone baru, video default `videos/yt_RDVK6hu3zsU.mp4` tidak ada karena file
+itu tidak ikut Git. Monitoring akan kosong sampai Anda memilih sumber. Cara
+tercepat: salin `cctv-app/videos/uji_perlintasan.webm` seperti pada langkah 5.4,
+lalu jalankan dengan `SOURCE=videos/uji_perlintasan.webm` (Linux) atau
+`$env:SOURCE = "videos/uji_perlintasan.webm"` (PowerShell).
+
+Cara lain: ketik alamat kamera di kolom **Tembak IP** pada halaman Monitoring
+atau Zone Configuration, lalu klik **Tembak IP** atau tekan `Enter`. Kedua kolom
+memakai sumber yang sama.
 
 Format yang diterima:
 
@@ -1330,6 +1589,95 @@ untuk memperbaiki titik sebelum menyimpan.
 **`cv2.imshow` error di server**
 Server tanpa display tidak bisa membuka jendela. Pakai `--no-show --save`.
 Mode `--calibrate` juga butuh display karena memakai klik mouse.
+
+### 19.1 Masalah instalasi dan menjalankan aplikasi
+
+**`python: command not found` atau `'python' is not recognized`**
+Di Linux pakai `python3`. Di Windows pakai `py -3.12`, atau pasang ulang Python
+dari python.org dengan opsi **Add python.exe to PATH** dicentang.
+
+**PowerShell menolak `Activate.ps1`**
+Error `running scripts is disabled on this system`. Jalankan:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+**`ModuleNotFoundError: No module named 'cv2'` atau modul lain**
+Virtualenv belum aktif, atau `pip` memasang paket ke Python lain. Cek:
+
+```bash
+python -c "import sys; print(sys.executable)"
+```
+
+Path yang tercetak harus menunjuk ke `.venv` di folder proyek. Kalau tidak,
+aktifkan venv lalu pasang ulang `python -m pip install -r requirements.txt`.
+
+**`libGL.so.1: cannot open shared object file` di Linux**
+Paket OpenGL belum ada. Ubuntu/Debian:
+
+```bash
+sudo apt install -y libgl1 libglib2.0-0
+```
+
+Fedora: `sudo dnf install -y mesa-libGL glib2`.
+
+**`ImportError: DLL load failed` saat import `torch` atau `cv2` di Windows**
+Pasang Microsoft Visual C++ 2015-2022 Redistributable versi x64. Pastikan juga
+Python 64-bit, bukan 32-bit. Campuran Python 32-bit dan wheel 64-bit selalu gagal.
+
+**Port 8000 sudah dipakai**
+Linux:
+
+```bash
+ss -ltnp | grep 8000
+```
+
+Windows:
+
+```powershell
+netstat -ano | findstr :8000
+```
+
+Hentikan proses pemakai port, atau jalankan server di port lain:
+
+```bash
+python -m uvicorn app.api:app --host 127.0.0.1 --port 8001
+```
+
+**Monitoring kosong atau `Gagal membuka sumber video`**
+Video default tidak ikut Git. Salin video uji dari `cctv-app/videos/`, lalu pakai
+`SOURCE=videos/uji_perlintasan.webm`. Bisa juga isi kolom **Tembak IP**.
+
+**Status hardware `Terputus` padahal Arduino tercolok**
+Periksa tiga hal: `settings.json` masih menunjuk `/dev/ttyUSB0`, port COM yang
+benar di Windows, dan mode masih `nyata`. Buka **System Settings**, pilih port yang
+terdeteksi, lalu simpan. Di Linux pastikan user ada di grup `dialout`. Di Windows
+pastikan driver CH340/CP2102 terpasang.
+
+**COM port tidak muncul di Windows**
+Buka Device Manager, lihat bagian **Ports (COM & LPT)**. Kalau ada perangkat
+bertanda kuning, pasang driver sesuai chip di board Arduino. Lepas lalu colok
+ulang kabel USB.
+
+**Instalasi `pip` berhenti atau sangat lambat**
+PyTorch berukuran ratusan MB. Ulangi perintah yang sama, unduhan yang sudah selesai
+biasanya dipakai dari cache. Di jaringan kantor dengan proxy, atur `HTTP_PROXY` dan
+`HTTPS_PROXY` sebelum `pip install`.
+
+**Folder proyek di OneDrive dan muncul error path**
+Pindahkan repo ke path pendek tanpa sinkronisasi, misalnya `C:\cctv-railway` atau
+`$HOME/railway`. OneDrive bisa mengunci file database dan memperlambat akses model.
+
+**Start pertama terasa sangat lambat**
+Import PyTorch dan pemuatan model butuh 10 sampai 30 detik di CPU. Ini normal.
+Antivirus juga memindai file `.pyd` dan `.dll` saat pertama kali. Tambahkan folder
+proyek ke exclusion antivirus bila perlu.
+
+**Aplikasi dijalankan dari WSL tetapi Arduino tidak terdeteksi**
+USB dan COM port Windows tidak otomatis terlihat di WSL. Untuk hardware Arduino,
+jalankan aplikasi langsung di Windows, bukan di WSL.
 
 ---
 
