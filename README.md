@@ -30,6 +30,7 @@ diskusi proyek.
 19. [Troubleshooting](#19-troubleshooting)
 20. [Tanya-jawab siap pakai untuk senior](#20-tanya-jawab-siap-pakai-untuk-senior)
 21. [Pengembangan berikutnya](#21-pengembangan-berikutnya)
+22. [Aplikasi desktop (Linux dan Windows)](#22-aplikasi-desktop-linux-dan-windows)
 
 ---
 
@@ -1502,6 +1503,8 @@ Yang sudah dilakukan dan lolos:
 - Alur `calibrate_zones()` penuh disimulasi headless dengan `cv2` dimonkeypatch:
   model nyata, default conf/imgsz -> fallback -> polygon -> seed -> `S` ->
   `zones.json` -> load -> pilih kamera -> auto-match `source_match`. Semua lolos.
+- Build paket desktop Electron 1.4.4 untuk Linux (AppImage & DEB) dan Windows (NSIS `.exe`).
+- Smoke test AppImage & DEB di Linux: backend Uvicorn spawn otomatis pada port loopback acak, endpoint `/api/health` responsif, stream `/video_feed` menyajikan frame 960x540 dengan deteksi AI aktif, shutdown bersih mematikan child process Python.
 
 Yang belum dilakukan:
 
@@ -1513,6 +1516,7 @@ Yang belum dilakukan:
 - Uji langsung dengan RTSP kamera asli dan beberapa ID kamera sekaligus.
 - Penghitungan kecepatan dan tracking ID.
 - Rekap jumlah kendaraan per jenis di HUD.
+- Verifikasi jalannya installer Windows `RailwayCrossingAI-Setup-1.4.4.exe` pada perangkat keras / OS Windows fisik secara langsung (uji di Linux via Wine terkendala DLL `ucrtbase.dll.crealf` yang belum diimplementasikan di Wine 10).
 
 Contoh hasil uji 60 frame:
 
@@ -1757,9 +1761,7 @@ Ide yang bisa dikerjakan bila disetujui:
 
 ## 22. Aplikasi desktop (Linux dan Windows)
 
-Versi 1.4.4 hadir dua jalur desktop. Semua artefak disimpan di folder
-`railway-app/` di komputer pengembang, dan juga dipublikasikan sebagai output
-build.
+Versi 1.4.4 hadir dalam versi desktop berbasis Electron dengan CPython portabel yang terpaket mandiri. Semua artefak rilis disimpan di folder `cctv-app/release/` dan disalin ke `railway-app/`.
 
 ### 22.1 Windows 10 / 11 64-bit — installer satu file
 
@@ -1772,22 +1774,17 @@ RailwayCrossingAI-Setup-1.4.4.exe
 Cara pakai:
 
 1. Unduh `RailwayCrossingAI-Setup-1.4.4.exe`.
-2. Klik dua kali atau kanan pilih `Run as administrator` (Windows akan minta
-   konfirmasi, karena shortcut perlu membuat menu start; tanpa admin tetap bisa
-   jalankan).
-3. Ikuti wizard. Instalasi per-user, tanpa butuh Python, pip, atau Node.
-4. Selesai, shortcut `Railway Crossing AI` muncul di Start Menu.
-5. Buka aplikasi, tunggu splash screen hilang, lalu buka `http://localhost:8000`.
+2. Klik dua kali file installer. Instalasi bersifat per-user (tidak membutuhkan hak akses administrator).
+3. Ikuti langkah pada wizard. Tidak butuh instalasi Python, pip, atau Node di laptop tujuan.
+4. Selesai, shortcut `Railway Crossing AI` akan muncul di Start Menu dan Desktop.
+5. Jalankan aplikasi dari shortcut. Splash screen akan muncul sejenak saat backend Python siap, lalu jendela utama aplikasi Electron terbuka secara otomatis (tanpa perlu membuka browser web).
 
 Catatan:
 
-- Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit. Tidak ada versi
-  32-bit karena torch tidak punya wheel 32-bit.
-- Visual C++ 2015-2022 Redistributable sudah dibundel, operator tidak perlu
-  install manual.
-- Data (database, zona, log) disimpan di `%APPDATA%\RailwayCrossingAI`.
-- Antivirus kadang memindai file runtime saat pertama kali. Ini normal, bukan
-  kegagalan instalasi.
+- Butuh Windows 10 versi 1809 ke atas atau Windows 11, 64-bit. Tidak ada versi 32-bit karena PyTorch tidak mendukung wheel 32-bit.
+- Runtime Visual C++ 2015-2022 Redistributable (DLL `msvcp140.dll`, `vcruntime140.dll`, dll.) sudah dibundel langsung di dalam runtime aplikasi, sehingga pengguna tidak perlu melakukan install VC++ Redistributable secara manual.
+- Data operasional (database, zona, log) disimpan terpisah dari aplikasi di `%APPDATA%\RailwayCrossingAI`.
+- Antivirus mungkin memindai file runtime saat pertama kali dijalankan. Ini normal dan bukan kegagalan instalasi.
 
 ### 22.2 Linux — AppImage dan .deb
 
@@ -1795,7 +1792,7 @@ File yang didistribusikan:
 
 ```text
 RailwayCrossingAI-1.4.4-x86_64.AppImage
-railway-crossing-ai_1.4.4_amd64.deb
+RailwayCrossingAI-1.4.4-amd64.deb
 ```
 
 Cara pakai:
@@ -1807,7 +1804,7 @@ chmod +x RailwayCrossingAI-1.4.4-x86_64.AppImage
 ./RailwayCrossingAI-1.4.4-x86_64.AppImage
 ```
 
-AppImage butuh FUSE. Pada Ubuntu 22.04 ke atas sering butuh:
+AppImage membutuhkan FUSE. Pada Ubuntu 22.04 ke atas:
 
 ```bash
 sudo apt install -y libfuse2
@@ -1816,25 +1813,88 @@ sudo apt install -y libfuse2
 **Ubuntu / Debian (deb):**
 
 ```bash
-sudo dpkg -i railway-crossing-ai_1.4.4_amd64.deb
+sudo dpkg -i RailwayCrossingAI-1.4.4-amd64.deb
 railway-crossing-ai
 ```
 
-**Arch / Fedora / klik AppImage.**
+**Arch / Fedora:** Klik kanan AppImage -> Run / Allow executing as program.
 
 Catatan:
 
-- Data disimpan di `~/.local/share/railway-crossing-ai`.
-- Hardware serial Arduino butuh grup `dialout`.
-- AppImage butuh user namespace yang bisa dibuka. Jika sandbox Chromium gagal,
-  pakai varian `--no-sandbox` atau build dari source dengan flag yang sama.
+- Data operasional disimpan di `~/.local/share/railway-crossing-ai`.
+- Akses perangkat keras serial Arduino membutuhkan user terdaftar dalam grup `dialout` (`sudo usermod -aG dialout $USER`).
+- AppImage membutuhkan user namespace yang aktif. Jika sandbox Chromium bermasalah di lingkungan terbatas, gunakan opsi `--no-sandbox`.
 
 ### 22.3 Kenapa aplikasi desktop tetap sama perilakunya
 
-Desktop app adalah Electron shell + Python portabel. Backend, deteksi, zona,
-database, dan logika serial tetap dijalankan kode yang sama. Jadi `zones.json`,
-event, rekaman, dan `settings.json` yang sudah dipakai versi web juga dipakai
-versi desktop.
+Desktop app adalah wrapper Electron shell + Python portabel terpaket. Backend FastAPI, deteksi YOLO, logika zona, database SQLite (`railway.db`), dan koneksi serial Arduino dijalankan oleh kode Python yang sama persis dengan versi web. Semua konfigurasi (`zones.json`, `settings.json`, `camera_source.json`) dan riwayat event akan tersimpan di folder data operasional pengguna.
+
+### 22.4 Cara membangun paket desktop dari source code
+
+Untuk membangun installer Windows `.exe` atau paket Linux (AppImage & `.deb`) sendiri dari Linux:
+
+**Prasyarat sistem pengembang (Linux):**
+- Node.js 20+ & npm 10+
+- Tools build: `curl`, `tar`, `7z` (p7zip-full), `uv`
+- Koneksi internet (untuk mengunduh CPython standalone & PyTorch wheels)
+
+**Langkah build:**
+
+1. Masuk ke folder desktop app:
+   ```bash
+   cd cctv-app
+   npm install
+   ```
+
+2. Buat runtime Python portabel mandiri:
+   ```bash
+   # Untuk build paket Linux:
+   ./desktop/build_runtime_linux.sh
+
+   # Untuk build paket Windows (di-cross-build dari Linux tanpa Wine):
+   ./desktop/build_runtime_windows.sh
+   ```
+
+3. Jalankan pemaketan dengan Electron Builder:
+   ```bash
+   # Build paket Linux (AppImage + DEB):
+   npm run dist:linux
+
+   # Build installer Windows NSIS (.exe):
+   npm run dist:win
+
+   # Build keduanya sekaligus:
+   npm run dist
+   ```
+
+Artefak hasil build akan tersedia di folder `cctv-app/release/`.
+
+### 22.5 Lokasi log, data operasional, dan uninstall
+
+**Folder data & log:**
+
+| Platform | Folder Data Operasional | File Log Backend & Electron |
+|---|---|---|
+| **Windows** | `%APPDATA%\RailwayCrossingAI\` | `%APPDATA%\RailwayCrossingAI\logs\backend.log`<br>`%APPDATA%\RailwayCrossingAI\logs\electron.log` |
+| **Linux** | `~/.local/share/railway-crossing-ai/` | `~/.local/share/railway-crossing-ai/logs/backend.log`<br>`~/.local/share/railway-crossing-ai/logs/electron.log` |
+
+**Reset data / Uninstall:**
+- **Windows:** Buka *Settings* -> *Apps* -> *Installed Apps*, cari **Railway Crossing AI** lalu klik *Uninstall*. Untuk menghapus seluruh database & zona, hapus folder `%APPDATA%\RailwayCrossingAI`.
+- **Linux DEB:** Jalankan `sudo dpkg -r railway-crossing-ai`. Untuk menghapus data, hapus `~/.local/share/railway-crossing-ai`.
+- **Linux AppImage:** Hapus file `.AppImage` dan hapus folder `~/.local/share/railway-crossing-ai`.
+
+### 22.6 Mengganti sumber video bawaan desktop
+
+Secara default, aplikasi membawakan video sampel `uji_perlintasan.webm`.
+
+1. **Mengganti saat aplikasi berjalan (tanpa build ulang):**
+   - Buka halaman **Monitoring** atau **Zone Configuration** pada aplikasi desktop.
+   - Ketik URL RTSP kamera asli atau path file video lokal pada kolom **Tembak IP**.
+   - Klik **Tembak IP** atau tekan `Enter`. Aplikasi akan menyimpan pilihan tersebut ke `camera_source.json` di folder data operasional.
+
+2. **Mengganti video bawaan paket sebelum build:**
+   - Ganti file `cctv-app/videos/uji_perlintasan.webm` dengan file video baru pilihan Anda.
+   - Jalankan ulang script `build_runtime_*.sh` dan `npm run dist:*`. Video baru akan otomatis dibundel ke dalam rilis desktop.
 
 ---
 

@@ -1123,79 +1123,72 @@ di `railway_cctv.py`, dan perbarui README ini bila perilaku program berubah.
 
 ---
 
-## 22. Paket desktop (Windows `.exe` / Linux AppImage)
+## 22. Paket desktop (Windows `.exe` / Linux AppImage & `.deb`)
 
-Folder `cctv-app` adalah salinan kode proyek untuk build desktop. Kode di folder
-induk tidak diubah.
+Folder `cctv-app` berisi aplikasi desktop berbasis Electron 36 yang membungkus backend Python portabel secara mandiri.
 
 ### Cara operator memakai
 
 **Windows**
-1. Jalankan `RailwayCrossingAI-Setup-v1.4.4.exe`.
-2. Klik ikon **Railway Crossing AI System** di Desktop atau Start Menu.
-3. Jendela aplikasi muncul. Tidak perlu membuka browser atau terminal.
+1. Jalankan `RailwayCrossingAI-Setup-1.4.4.exe` (instalasi per-user, tanpa hak admin).
+2. Shortcut **Railway Crossing AI** akan dibuat di Start Menu dan Desktop.
+3. Klik shortcut untuk membuka aplikasi. Splash screen akan aktif sejenak, lalu jendela Electron langsung terbuka tanpa perlu browser atau terminal.
 
 **Linux**
-1. Beri izin eksekusi: `chmod +x RailwayCrossingAI-v1.4.4.AppImage`.
-2. Jalankan file tersebut, lalu klik ikon bila perlu.
+- **AppImage:** Beri izin eksekusi (`chmod +x RailwayCrossingAI-1.4.4-x86_64.AppImage`) lalu jalankan `./RailwayCrossingAI-1.4.4-x86_64.AppImage`.
+- **DEB:** Pasang paket dengan `sudo dpkg -i RailwayCrossingAI-1.4.4-amd64.deb` lalu jalankan perintah `railway-crossing-ai`.
 
-Aplikasi tidak dijalankan otomatis saat komputer booting. Operator membuka
-manual lewat ikon.
+Aplikasi tidak dijalankan otomatis saat komputer booting. Operator membuka manual lewat ikon/shortcut.
 
 ### Lokasi data operator
 
-| Sistem | Folder data |
-| --- | --- |
-| Windows | `%APPDATA%\RailwayCrossingAI\` |
-| Linux | `~/.local/share/railway-crossing-ai/` |
+| Sistem | Folder data operasional | File Log |
+| --- | --- | --- |
+| Windows | `%APPDATA%\RailwayCrossingAI\` | `%APPDATA%\RailwayCrossingAI\logs\backend.log`<br>`%APPDATA%\RailwayCrossingAI\logs\electron.log` |
+| Linux | `~/.local/share/railway-crossing-ai/` | `~/.local/share/railway-crossing-ai/logs/backend.log`<br>`~/.local/share/railway-crossing-ai/logs/electron.log` |
 
-Folder itu berisi `zones.json`, `zone_history.json`, `settings.json`,
-`camera_source.json`, `railway.db`, `events/`, `recordings/`, dan
-`rekap_kendaraan.csv`. Saat first run, keempat file JSON bawaan disalin ke folder
-data. Resource seperti template, CSS, JS, dan `yolov8n.pt` dibaca dari bundle
-sehingga tidak ikut tertimpa saat uninstall.
+Folder data operasional berisi `zones.json`, `zone_history.json`, `settings.json`, `camera_source.json`, `railway.db`, `events/`, `recordings/`, dan `rekap_kendaraan.csv`. Saat first run, file JSON bawaan disalin ke folder data. Resource aplikasi (template, CSS, JS, `yolov8n.pt`) dibaca dari bundle rilis sehingga aman dari risiko tertimpa saat uninstall.
 
 ### Arduino Uno (opsional)
 
-Installer dibawa dalam mode `simulasi` dan `serial.port` kosong. Salinan web di
-folder induk memakai mode `nyata` dengan `/dev/ttyUSB0`. Setelah wiring selesai,
-pilih COM port Arduino lewat pengaturan hardware di UI, lalu ubah mode menjadi
-`nyata`. Perubahan tersimpan di `settings.json` pada folder data operator.
+Installer dibawakan dalam mode `simulasi` dan `serial.port` kosong. Setelah wiring selesai, pilih COM port Arduino lewat halaman System Settings di UI, lalu ubah mode menjadi `nyata`. Perubahan tersimpan di `settings.json` pada folder data operator.
 
 Firmware ada di `firmware/uno_jpl/uno_jpl.ino` dengan baud `115200`. Pin:
 `D2` = palang OPEN, `D3` = palang CLOSE, `D6` = emergency, `D7` = buzzer.
-Input `D2`, `D3`, dan `D6` aktif `LOW` memakai `INPUT_PULLUP`; buzzer aktif
-`HIGH`. Bila OPEN dan CLOSE aktif bersamaan, status CLOSE yang dipakai.
+Input `D2`, `D3`, dan `D6` aktif `LOW` memakai `INPUT_PULLUP`; buzzer aktif `HIGH`. Bila OPEN dan CLOSE aktif bersamaan, status CLOSE yang dipakai.
 
-### Membangun paket
+### Membangun paket desktop (Electron + Python standalone)
 
-Siapkan Python 3.11–3.13, Inno Setup 6 untuk Windows, dan `appimagetool` untuk
-Linux. Dependensi memakai PyTorch CPU-only.
+Prasyarat build: Node.js 20+, npm 10+, `uv`, `7z` (p7zip-full), dan koneksi internet.
 
 ```bash
-# Linux
-./desktop/build_linux.sh
+# 1. Masuk ke folder cctv-app & pasang dependensi Node.js
+cd cctv-app
+npm install
 
-# Windows (Command Prompt)
-desktop\build_windows.bat
+# 2. Buat runtime Python standalone (CPython 3.12 + PyTorch CPU + OpenCV Headless)
+# Untuk paket Linux:
+./desktop/build_runtime_linux.sh
+
+# Untuk paket Windows (cross-built dari Linux tanpa Wine):
+./desktop/build_runtime_windows.sh
+
+# 3. Jalankan pemaketan Electron Builder
+npm run dist:linux    # Hasil: release/RailwayCrossingAI-1.4.4-x86_64.AppImage & RailwayCrossingAI-1.4.4-amd64.deb
+npm run dist:win      # Hasil: release/RailwayCrossingAI-Setup-1.4.4.exe
 ```
 
-Hasil:
+Hasil paket rilis:
 
 ```text
-dist/RailwayCrossingAI/                       hasil PyInstaller onedir
-dist/installer/RailwayCrossingAI-Setup-v1.4.4.exe
-dist/RailwayCrossingAI-v1.4.4.AppImage
+release/RailwayCrossingAI-Setup-1.4.4.exe            Installer Windows NSIS
+release/RailwayCrossingAI-1.4.4-x86_64.AppImage      Linux AppImage
+release/RailwayCrossingAI-1.4.4-amd64.deb            Linux DEB package
 ```
 
-`desktop_main.py` menjalankan Uvicorn di `127.0.0.1` dengan port otomatis, lalu
-membuka jendela `pywebview`. Service worker sengaja dimatikan di mode desktop
-supaya UI tidak tersimpan di cache. Sumber video bawaan adalah
-`videos/uji_perlintasan.webm`; bila tidak ada, aplikasi masuk mode simulasi.
+`electron/main.cjs` memilih port loopback acak (`127.0.0.1`), memunculkan backend Python (`desktop_main.py --no-window --port <port>`), lalu memuat antarmuka ke jendela Electron Chromium setelah polling `/api/health` sukses. Service worker sengaja dimatikan pada mode desktop. Sumber video default adalah `cctv-app/videos/uji_perlintasan.webm`.
 
-### Kebutuhan runtime
+### Catatan rilis & lingkungan
 
-- Windows: Edge WebView2 Runtime (sudah ada di Windows 11).
-- Linux: WebKit2GTK dan GTK 3/4 di sistem operasi.
-- Installer Windows belum ditandatangani. SmartScreen akan menampilkan
-  peringatan “unknown publisher” sampai ada sertifikat code signing.
+- Visual C++ 2015-2022 Redistributable DLL sudah dibundel di `runtime-win/`, pengguna Windows tidak perlu meng-install redistributable terpisah.
+- Installer Windows belum ditandatangani digital (code signing certificate). SmartScreen akan menampilkan peringatan "unknown publisher" pada eksekusi pertama.
