@@ -1647,7 +1647,11 @@ netstat -ano | findstr :8000
 Hentikan proses pemakai port, atau jalankan server di port lain:
 
 ```bash
-python -m uvicorn app.api:app --host 127.0.0.1 --port 8001
+PORT=8001 python main.py
+```
+
+```powershell
+$env:PORT = "8001"; python main.py
 ```
 
 **Monitoring kosong atau `Gagal membuka sumber video`**
